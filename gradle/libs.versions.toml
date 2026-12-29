@@ -1,0 +1,61 @@
+[versions]
+coil = "3.7.0"
+compose = "1.13.0"
+coroutines = "1.11.0"
+intellij = "263.9005.84"
+jediterm = "3.76"
+jewel = "0.43.0-263.9005.84"
+jna = "5.19.1"
+koog = "1.5.0"
+kotlin = "2.5.0"
+mermaid = "12.3.0"
+serialization = "1.13.0"
+slf4j = "2.0.20"
+sqldelight = "2.4.1"
+
+[plugins]
+compose = { id = "org.jetbrains.compose", version.ref = "compose" }
+kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
+kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
+kotlin-plugin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+kotlin-plugin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
+sqldelight = { id = "app.cash.sqldelight", version.ref = "sqldelight" }
+
+[libraries]
+agents-mcp = { module = "ai.koog:agents-mcp", version = "1.5.0-beta" }
+coil-compose = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil" }
+coil-network-ktor3 = { module = "io.coil-kt.coil3:coil-network-ktor3", version.ref = "coil" }
+components-resources = { module = "org.jetbrains.compose.components:components-resources", version.ref = "compose" }
+coroutines-extensions = { module = "app.cash.sqldelight:coroutines-extensions", version.ref = "sqldelight" }
+intellij-icons = { module = "com.jetbrains.intellij.platform:icons", version.ref = "intellij" }
+intellij-iconsApi = { module = "com.jetbrains.intellij.platform:icons-api", version.ref = "intellij" }
+intellij-iconsImpl = { module = "com.jetbrains.intellij.platform:icons-impl", version.ref = "intellij" }
+jbr-api = { module = "org.jetbrains.runtime:jbr-api", version = "1.12.0" }
+jediterm-core = { module = "org.jetbrains.jediterm:jediterm-core", version.ref = "jediterm" }
+jediterm-ui = { module = "org.jetbrains.jediterm:jediterm-ui", version.ref = "jediterm" }
+jewel-int-ui-decorated-window = { module = "org.jetbrains.jewel:jewel-int-ui-decorated-window", version.ref = "jewel" }
+jewel-markdown-core = { module = "org.jetbrains.jewel:jewel-markdown-core", version.ref = "jewel" }
+jewel-markdown-extensions-autolink = { module = "org.jetbrains.jewel:jewel-markdown-extensions-autolink", version.ref = "jewel" }
+jewel-markdown-extensions-gfm-strikethrough = { module = "org.jetbrains.jewel:jewel-markdown-extensions-gfm-strikethrough", version.ref = "jewel" }
+jewel-markdown-extensions-gfm-tables = { module = "org.jetbrains.jewel:jewel-markdown-extensions-gfm-tables", version.ref = "jewel" }
+jewel-markdown-extensions-images = { module = "org.jetbrains.jewel:jewel-markdown-extensions-images", version.ref = "jewel" }
+jewel-markdown-int-ui-standalone-styling = { module = "org.jetbrains.jewel:jewel-markdown-int-ui-standalone-styling", version.ref = "jewel" }
+jewel-standalone = { module = "org.jetbrains.jewel:jewel-int-ui-standalone", version.ref = "jewel" }
+jlatexmath = { module = "org.scilab.forge:jlatexmath", version = "1.0.7" }
+jna-core = { module = "net.java.dev.jna:jna", version.ref = "jna" }
+jna-platform = { module = "net.java.dev.jna:jna-platform", version.ref = "jna" }
+koog-agents = { module = "ai.koog:koog-agents", version.ref = "koog" }
+kotlin-logging = { module = "io.github.oshai:kotlin-logging", version = "8.0.7" }
+kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
+kotlinx-coroutines-swing = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-swing", version.ref = "coroutines" }
+kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
+kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
+ktor-client-java = { module = "io.ktor:ktor-client-java", version = "3.6.3" }
+logback-classic = { module = "ch.qos.logback:logback-classic", version = "1.6.10" }
+mermaid = { module = "org.webjars.npm:mermaid", version.ref = "mermaid" }
+plantuml-mit = { module = "net.sourceforge.plantuml:plantuml-mit", version = "1.2026.10" }
+pty4j = { module = "org.jetbrains.pty4j:pty4j", version = "0.14.0" }
+slf4j-api = { module = "org.slf4j:slf4j-api", version.ref = "slf4j" }
+sqldelight-dialect = { module = "app.cash.sqldelight:sqlite-3-38-dialect", version.ref = "sqldelight" }
+sqldelight-runtime = { module = "app.cash.sqldelight:runtime", version.ref = "sqldelight" }
+sqlite-driver = { module = "app.cash.sqldelight:sqlite-driver", version.ref = "sqldelight" }

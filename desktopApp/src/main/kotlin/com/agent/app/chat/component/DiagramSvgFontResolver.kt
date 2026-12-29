@@ -25,7 +25,12 @@ internal object DiagramSvgFontResolver {
             .ifEmpty { listOf(APPLICATION_SANS_SERIF_FONT_FAMILY) }
             .plus(APPLICATION_SANS_SERIF_FONT_FAMILY)
             .distinctBy { family -> family.lowercase(Locale.ROOT) }
-            .map { family -> Font(family, fontStyle, 1).deriveFont(fontSize) }
+            .mapNotNull { family ->
+                // AWT 把不存在的字体静默替换成 Dialog，不能因此跳过 CSS 后续候选。
+                Font(family, fontStyle, 1).takeUnless {
+                    it.family == Font.DIALOG && !family.equals(Font.DIALOG, ignoreCase = true)
+                }?.deriveFont(fontSize)
+            }
         val font = candidates.firstOrNull { candidate -> candidate.canDisplayUpTo(text) == -1 }
             ?: candidates.last()
         return font.withLetterSpacing(letterSpacing, fontSize)

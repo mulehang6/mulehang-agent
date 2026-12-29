@@ -29,7 +29,7 @@ SOFTWARE.
 
 ## Mermaid
 
-The offline Markdown diagram preview bundles Mermaid 11.15.0 from the
+The offline Markdown diagram preview bundles Mermaid 12.3.0 from the
 `org.webjars.npm:mermaid` WebJar. Mermaid is licensed under the MIT License.
 The full license is included in the packaged application at
 `diagram/mermaid/LICENSE-mermaid.txt`.

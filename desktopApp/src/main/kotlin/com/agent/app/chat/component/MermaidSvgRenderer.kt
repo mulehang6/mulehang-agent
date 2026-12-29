@@ -27,19 +27,6 @@ import org.cef.handler.CefLoadHandlerAdapter
 import org.cef.handler.CefMessageRouterHandlerAdapter
 import kotlin.time.Duration.Companion.milliseconds
 
-/** 后台 Mermaid 渲染的成功 SVG 或可以回退为源码的失败。 */
-internal sealed interface DiagramRenderResult {
-    /** 官方 Mermaid 已在离线 JCEF 中生成并固化样式的矢量 SVG。 */
-    data class Success(
-        val svg: String,
-    ) : DiagramRenderResult
-
-    /** 渲染器、页面或 Mermaid 自身报告的可恢复失败。 */
-    data class Failure(
-        val failure: DiagramPreviewFailure,
-    ) : DiagramRenderResult
-}
-
 /** 唯一的 Mermaid 渲染入口；首次调用才创建并复用不可见的离线 JCEF 工作器。 */
 internal suspend fun renderMermaidToSvg(
     source: String,

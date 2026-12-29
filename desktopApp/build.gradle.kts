@@ -6,9 +6,7 @@ import org.gradle.api.tasks.Copy
 import org.gradle.api.tasks.Sync
 import org.gradle.jvm.tasks.Jar
 
-val jewelVersion = "0.39.1-262.9437.29"
-val intellijPlatformVersion = "262.9437.29"
-val mermaidVersion = "11.15.0"
+val mermaidVersion = libs.versions.mermaid.get()
 
 val jcefHome = file(
     providers.gradleProperty("jcefHome").orNull
@@ -34,8 +32,8 @@ if (isWindowsHost) {
 val mermaidWebJar = configurations.create("mermaidWebJar") {
     isTransitive = false
 }
-dependencies.add(mermaidWebJar.name, "org.webjars.npm:mermaid:$mermaidVersion")
-val mermaidWebJarContents = zipTree(mermaidWebJar.singleFile)
+dependencies.add(mermaidWebJar.name, libs.mermaid)
+val mermaidWebJarContents = zipTree(mermaidWebJar.elements.map { it.single().asFile })
 val jcefApiJar = tasks.register<Jar>("jcefApiJar") {
     description = "Extracts the JCEF API classes from the configured JetBrains Runtime."
     archiveFileName.set("mulehang-jcef-api.jar")
@@ -57,26 +55,16 @@ val prepareDiagramAppResources = tasks.register<Sync>("prepareDiagramAppResource
     from(layout.projectDirectory.dir("src/main/resources/diagram")) {
         into("windows/diagram")
     }
+    // The worker uses the self-contained browser bundle. ESM chunks, typings and source maps
+    // are unused and would otherwise also be copied to the development classpath.
     from(mermaidWebJarContents) {
-        include("META-INF/resources/webjars/mermaid/11.15.0/dist/**")
+        include("META-INF/resources/webjars/mermaid/$mermaidVersion/dist/mermaid.min.js")
+        include("META-INF/resources/webjars/mermaid/$mermaidVersion/LICENSE")
         eachFile {
-            relativePath = RelativePath(
-                true,
-                "windows",
-                "diagram",
-                "mermaid",
-                *relativePath.segments.drop(9).toTypedArray(),
-            )
+            val target = if (name == "LICENSE") "LICENSE-mermaid.txt" else name
+            relativePath = RelativePath(true, "windows", "diagram", "mermaid", target)
         }
         includeEmptyDirs = false
-        into("windows/diagram/mermaid")
-    }
-    from(mermaidWebJarContents) {
-        include("META-INF/resources/webjars/mermaid/11.15.0/LICENSE")
-        eachFile {
-            relativePath = RelativePath(true, "windows", "diagram", "mermaid", "LICENSE-mermaid.txt")
-        }
-        into("windows/diagram/mermaid")
     }
     into(diagramAppResourcesRoot)
 }
@@ -107,35 +95,35 @@ dependencies {
         exclude(group = "org.jetbrains.compose.material", module = "material")
         exclude(group = "org.jetbrains.compose.material3", module = "material3")
     }
-    implementation("org.jetbrains.compose.components:components-resources:1.11.0")
-    implementation("org.jetbrains.jewel:jewel-int-ui-standalone:$jewelVersion")
-    implementation("org.jetbrains.jewel:jewel-int-ui-decorated-window:$jewelVersion")
-    implementation("org.jetbrains.jewel:jewel-markdown-core:$jewelVersion")
-    implementation("org.jetbrains.jewel:jewel-markdown-extensions-autolink:$jewelVersion")
-    implementation("org.jetbrains.jewel:jewel-markdown-extensions-gfm-strikethrough:$jewelVersion")
-    implementation("org.jetbrains.jewel:jewel-markdown-extensions-gfm-tables:$jewelVersion")
-    implementation("org.jetbrains.jewel:jewel-markdown-extensions-images:$jewelVersion")
-    implementation("org.jetbrains.jewel:jewel-markdown-int-ui-standalone-styling:$jewelVersion")
-    implementation("com.jetbrains.intellij.platform:icons-api:$intellijPlatformVersion")
-    implementation("com.jetbrains.intellij.platform:icons-impl:$intellijPlatformVersion")
-    implementation("com.jetbrains.intellij.platform:icons:262.9437.214")
-    implementation("org.jetbrains.runtime:jbr-api:1.9.0")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.10.2")
-    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1")
-    implementation("org.jetbrains.jediterm:jediterm-core:3.66")
-    implementation("org.jetbrains.jediterm:jediterm-ui:3.66")
-    implementation("org.jetbrains.pty4j:pty4j:0.13.12")
-    implementation("net.java.dev.jna:jna:5.17.0")
-    implementation("net.java.dev.jna:jna-platform:5.17.0")
-    implementation("org.slf4j:slf4j-api:2.0.17")
-    implementation("net.sourceforge.plantuml:plantuml-mit:1.2026.6")
+    implementation(libs.components.resources)
+    implementation(libs.jewel.standalone)
+    implementation(libs.jewel.int.ui.decorated.window)
+    implementation(libs.jewel.markdown.core)
+    implementation(libs.jewel.markdown.extensions.autolink)
+    implementation(libs.jewel.markdown.extensions.gfm.strikethrough)
+    implementation(libs.jewel.markdown.extensions.gfm.tables)
+    implementation(libs.jewel.markdown.extensions.images)
+    implementation(libs.jewel.markdown.int.ui.standalone.styling)
+    implementation(libs.intellij.iconsApi)
+    implementation(libs.intellij.iconsImpl)
+    implementation(libs.intellij.icons)
+    implementation(libs.jbr.api)
+    implementation(libs.kotlinx.coroutines.swing)
+    implementation(libs.kotlinx.serialization.json)
+    implementation(libs.jediterm.core)
+    implementation(libs.jediterm.ui)
+    implementation(libs.pty4j)
+    implementation(libs.jna.core)
+    implementation(libs.jna.platform)
+    implementation(libs.slf4j.api)
+    implementation(libs.plantuml.mit)
     implementation(files(jcefApiJar))
-    implementation("io.coil-kt.coil3:coil-compose:3.4.0")
-    implementation("io.coil-kt.coil3:coil-network-ktor3:3.4.0")
-    implementation("org.scilab.forge:jlatexmath:1.0.7")
+    implementation(libs.coil.compose)
+    implementation(libs.coil.network.ktor3)
+    implementation(libs.jlatexmath)
 
     testImplementation(kotlin("test"))
-    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
+    testImplementation(libs.kotlinx.coroutines.test)
 
     /*
      * Hot Reload publishes its own runtime only under a custom Usage. Normalizing that one

@@ -13,7 +13,7 @@ class PlantUmlRendererTest {
         for (body in listOf("class 用户 {\n名字: String\n}\n用户 --> 服务", "actor 用户\nparticipant 服务\n用户 -> 服务: 中文请求\nactivate 服务\n服务 --> 用户: 完成")) {
             for (dark in listOf(true, false)) {
                 val svg = renderPlantUmlToSvg("@startuml\n$body\n@enduml", dark)
-                assertTrue(svg.contains(if (dark) "#31343C" else "#FFFFFF", ignoreCase = true))
+                assertTrue(svg.hasDiagramNodeFill(dark))
                 assertTrue(svg.contains(if (dark) "#E7EAF0" else "#1F2329", ignoreCase = true))
                 assertFalse(svg.contains("<text"))
             }

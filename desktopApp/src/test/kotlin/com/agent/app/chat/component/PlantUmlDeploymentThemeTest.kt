@@ -10,7 +10,7 @@ class PlantUmlDeploymentThemeTest {
         for (kind in listOf("rectangle", "node", "database", "cloud", "artifact", "card", "file", "folder", "frame", "hexagon", "queue", "stack", "storage", "usecase", "state", "object")) {
             for (dark in listOf(true, false)) {
                 val svg = renderPlantUmlToSvg("@startuml\n$kind \"中文节点\" as N\n@enduml", dark)
-                assertTrue(svg.contains(if (dark) "#31343C" else "#FFFFFF", true), "$kind dark=$dark 缺少背景")
+                assertTrue(svg.hasDiagramNodeFill(dark), "$kind dark=$dark 缺少背景")
                 assertTrue(svg.contains(if (dark) "#E7EAF0" else "#1F2329", true), "$kind dark=$dark 缺少文字颜色")
                 assertFalse(svg.contains("#F1F1F1", true), "$kind 残留默认填充")
             }
@@ -44,3 +44,8 @@ rectangle "codex/settings-hooks-resource-refactor\n7876e04" as B
 M --> B : 5 commits
 @enduml
 """.trimIndent()
+
+/** PlantUML 1.2026.10 会将纯白填充压缩为三位色值，不能误用画布背景做断言。 */
+internal fun String.hasDiagramNodeFill(dark: Boolean): Boolean =
+    if (dark) contains("fill=\"#31343C\"", true)
+    else contains("fill=\"#FFF\"", true) || contains("fill=\"#FFFFFF\"", true)

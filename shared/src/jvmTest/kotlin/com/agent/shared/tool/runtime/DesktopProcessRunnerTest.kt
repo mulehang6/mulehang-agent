@@ -24,7 +24,7 @@ class DesktopProcessRunnerTest {
             val future = executor.submit<DesktopProcessRunner.Result> {
                 DesktopProcessRunner(processStarter = { it.start().also(process::set) }).run(
                     DesktopProcessRunner.Args(
-                        command = cmd("ping 127.0.0.1 -n 30 > nul"), workingDirectory = temporaryDirectory(),
+                        command = cmd("ping 127.0.0.1 -n 30 > nul", "sleep 30; exit 0"), workingDirectory = temporaryDirectory(),
                         timeoutMillis = 10_000, isCancelled = cancelled::get,
                     ),
                 )
@@ -56,7 +56,7 @@ class DesktopProcessRunnerTest {
             val future = executor.submit<DesktopProcessRunner.Result> {
                 DesktopProcessRunner().run(
                     DesktopProcessRunner.Args(
-                        command = cmd("echo first & ping 127.0.0.1 -n 3 > nul & echo second"),
+                        command = cmd("echo first & ping 127.0.0.1 -n 3 > nul & echo second", "echo first; sleep 2; echo second"),
                         workingDirectory = temporaryDirectory(),
                         timeoutMillis = 5_000,
                         onStdoutChunk = { chunk ->
@@ -84,7 +84,7 @@ class DesktopProcessRunnerTest {
     fun `should drain stdout and stderr concurrently`() {
         val result = DesktopProcessRunner().run(
             DesktopProcessRunner.Args(
-                command = cmd("for /L %i in (1,1,2000) do @(echo stdout-%i & echo stderr-%i 1>&2)"),
+                command = cmd("for /L %i in (1,1,2000) do @(echo stdout-%i & echo stderr-%i 1>&2)", "i=0; while [ \$i -lt 2000 ]; do i=$((i+1)); echo stdout-\$i; echo stderr-\$i >&2; done"),
                 workingDirectory = temporaryDirectory(),
                 timeoutMillis = 5_000,
             ),
@@ -101,7 +101,7 @@ class DesktopProcessRunnerTest {
     fun `should write standard input to child process`() {
         val result = DesktopProcessRunner().run(
             DesktopProcessRunner.Args(
-                command = listOf("cmd.exe", "/v:on", "/c", "set /p line= & echo !line!"),
+                command = cmd("set /p line= & echo !line!", "cat"),
                 workingDirectory = temporaryDirectory(),
                 timeoutMillis = 5_000,
                 standardInput = "hook-json\n",
@@ -120,7 +120,7 @@ class DesktopProcessRunnerTest {
     fun `should report truncation while draining complete process output`() {
         val result = DesktopProcessRunner(maxOutputBytes = 64).run(
             DesktopProcessRunner.Args(
-                command = cmd("for /L %i in (1,1,2000) do @echo a-very-long-output-line-%i"),
+                command = cmd("for /L %i in (1,1,2000) do @echo a-very-long-output-line-%i", "i=0; while [ \$i -lt 2000 ]; do i=$((i+1)); echo a-very-long-output-line-\$i; done"),
                 workingDirectory = temporaryDirectory(),
                 timeoutMillis = 5_000,
             ),
@@ -138,7 +138,7 @@ class DesktopProcessRunnerTest {
     fun `should terminate process after timeout`() {
         val result = DesktopProcessRunner().run(
             DesktopProcessRunner.Args(
-                command = cmd("ping 127.0.0.1 -n 10 > nul"),
+                command = cmd("ping 127.0.0.1 -n 10 > nul", "sleep 10"),
                 workingDirectory = temporaryDirectory(),
                 timeoutMillis = 100,
             ),
@@ -157,7 +157,7 @@ class DesktopProcessRunnerTest {
 
         val result = DesktopProcessRunner().run(
             DesktopProcessRunner.Args(
-                command = cmd("ping 127.0.0.1 -n 10 > nul"),
+                command = cmd("ping 127.0.0.1 -n 10 > nul", "sleep 10"),
                 workingDirectory = temporaryDirectory(),
                 timeoutMillis = 5_000,
                 isCancelled = cancelled::get,
@@ -169,9 +169,11 @@ class DesktopProcessRunnerTest {
     }
 
     /**
-     * 组装 Windows 命令解释器调用。
+     * 按测试宿主选择等价的子进程，保留 Windows 的真实命令行为。
      */
-    private fun cmd(command: String): List<String> = listOf("cmd.exe", "/c", command)
+    private fun cmd(windows: String, posix: String): List<String> =
+        if (File.separatorChar == '\\') listOf("cmd.exe", "/v:on", "/c", windows)
+        else listOf("sh", "-c", posix)
 
     /**
      * 返回存在的运行目录，避免进程继承不可预测的当前目录。

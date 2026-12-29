@@ -18,6 +18,7 @@ import kotlin.test.assertEquals
 class WindowsToastRegistrationTest {
     /** 写入带通知身份属性的 .lnk，不碰真实开始菜单。 */
     @Test
+    @org.junit.jupiter.api.condition.EnabledOnOs(org.junit.jupiter.api.condition.OS.WINDOWS)
     fun `creates shortcut with COM property store`() {
         checkHresult(Ole32.INSTANCE.CoInitializeEx(null, 0).toInt(), "测试初始化 COM")
         try {

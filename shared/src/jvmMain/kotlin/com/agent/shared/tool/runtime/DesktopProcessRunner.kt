@@ -142,8 +142,10 @@ class DesktopProcessRunner(
         val descendants = (observedDescendants + runCatching { process.descendants().use { it.toList() } }
             .getOrDefault(emptyList())).distinctBy { it.pid() }
         descendants.asReversed().forEach { child -> runCatching { child.destroy() } }
-        process.destroy()
         try {
+            // 给 shell 一次回收子进程的机会。先杀父进程会在容器中遗留僵尸进程。
+            if (descendants.isNotEmpty()) process.waitFor(PROCESS_POLL_INTERVAL_MILLIS, TimeUnit.MILLISECONDS)
+            if (process.isAlive) process.destroy()
             if (!process.waitFor(TERMINATION_GRACE_PERIOD_MILLIS, TimeUnit.MILLISECONDS)) {
                 process.destroyForcibly()
                 process.waitFor(FORCED_TERMINATION_WAIT_MILLIS, TimeUnit.MILLISECONDS)

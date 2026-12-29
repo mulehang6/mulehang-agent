@@ -10,4 +10,7 @@ object DesktopIgnoredPaths {
     private val IGNORED_DIRECTORY_NAMES = setOf(
         ".git", ".gradle", ".idea", ".kotlin", "build", "out", "node_modules", ".next", ".cache",
     )
+
+    /** 在用户 glob 之后应用，避免显式包含模式重新选中构建产物。 */
+    internal val ripgrepExclusions = IGNORED_DIRECTORY_NAMES.joinToString(",", "!**/{", "}/**")
 }

@@ -40,9 +40,6 @@ class DesktopGrepTool(
     private fun runJvmFallback(args: Args): String {
         val root = Paths.get(args.path).toAbsolutePath().normalize()
         val matcher = buildMatcher(args)
-        val globMatchers = args.glob?.trim()?.takeIf { it.isNotEmpty() }?.let {
-            buildGlobMatchers(root, it)
-        }
         val maxResults = args.maxResults.coerceIn(1, 200)
         val contextLines = args.contextLines.coerceAtLeast(0)
         val maxChars = args.maxChars.coerceAtLeast(200)
@@ -50,44 +47,29 @@ class DesktopGrepTool(
         var matchCount = 0
         var partialReason: String? = null
 
-        Files.walk(root).use { stream ->
-            val iterator = stream
-                .filter { Files.isRegularFile(it) }
-                .sorted()
-                .iterator()
-            while (iterator.hasNext()) {
-                if (partialReason != null) {
+        for (file in searchFiles(root, args.glob)) {
+            if (partialReason != null) break
+            val lines = readTextLines(file) ?: continue
+            for ((index, line) in lines.withIndex()) {
+                if (!matcher.matches(line)) {
+                    continue
+                }
+                matchCount += 1
+                if (matchCount > maxResults) {
+                    partialReason = "maxResults"
                     break
                 }
-                val file = iterator.next()
-                val relative = root.relativize(file)
-                if (DesktopIgnoredPaths.containsIgnoredSegment(relative)) {
-                    continue
-                }
-                if (globMatchers != null && globMatchers.none { it.matches(relative) }) {
-                    continue
-                }
-                val lines = readTextLines(file) ?: continue
-                for ((index, line) in lines.withIndex()) {
-                    if (!matcher.matches(line)) {
-                        continue
-                    }
-                    matchCount += 1
-                    if (matchCount > maxResults) {
-                        partialReason = "maxResults"
-                        break
-                    }
-                    appendMatch(
-                        output = output,
-                        file = file,
-                        lineNumber = index + 1,
-                        lines = lines,
-                        contextLines = contextLines,
-                    )
-                    if (output.length > maxChars) {
-                        partialReason = "maxChars"
-                        break
-                    }
+                appendMatch(
+                    output = output,
+                    file = file,
+                    lineNumber = index + 1,
+                    lines = lines,
+                    contextLines = contextLines,
+                )
+                if (output.length > maxChars) {
+                    output.setLength(maxChars)
+                    partialReason = "maxChars"
+                    break
                 }
             }
         }
@@ -104,6 +86,7 @@ class DesktopGrepTool(
     /** 使用 rg 的 JSON 流搜索；找不到可执行文件时返回 null 进入 JVM 降级。 */
     private fun runRipgrep(args: Args): String? {
         if (args.contextLines > 0 || args.maxResults < 200) return null
+        val target = Paths.get(args.path).toAbsolutePath().normalize()
         val command = buildList {
             add("rg")
             add("--json")
@@ -111,18 +94,23 @@ class DesktopGrepTool(
             if (!args.caseSensitive) add("-i")
             if (!args.regex) add("-F")
             args.glob?.trim()?.takeIf(String::isNotEmpty)?.let { glob -> add("--glob"); add(glob) }
+            add("--glob")
+            add(DesktopIgnoredPaths.ripgrepExclusions)
+            add("--")
             add(args.pattern)
-            add(args.path)
+            add(target.toString())
         }
         return runCatching {
             val result = DesktopProcessRunner().run(
                 DesktopProcessRunner.Args(
                     command = command,
-                    workingDirectory = java.io.File(args.path),
+                    workingDirectory = (if (Files.isDirectory(target)) target else target.parent).toFile(),
                     timeoutMillis = 30_000L,
                 ),
             )
-            renderRipgrepMatches(result.stdout, args)
+            if (result.exitCode != 0 && result.exitCode != 1) return@runCatching null
+            val text = renderRipgrepMatches(result.stdout, args)
+            if (result.stdoutTruncated) "$text\npartial=true reason=maxOutputBytes" else text
         }.getOrNull()
     }
 
@@ -199,33 +187,6 @@ class DesktopGrepTool(
                 .append(lines[index])
                 .appendLine()
         }
-    }
-
-    /**
-     * 将 bare glob 转为递归匹配写法。
-     */
-    private fun normalizePattern(pattern: String): String {
-        val trimmed = pattern.trim()
-        if (trimmed.isEmpty()) {
-            return "**"
-        }
-        return if (trimmed.contains('/') || trimmed.contains('\\')) {
-            trimmed.replace('\\', '/')
-        } else {
-            "**/$trimmed"
-        }
-    }
-
-    /**
-     * 构建与 glob 工具一致的匹配器集合。
-     */
-    private fun buildGlobMatchers(root: Path, pattern: String): List<java.nio.file.PathMatcher> {
-        val normalized = normalizePattern(pattern)
-        val candidates = linkedSetOf(normalized)
-        if (normalized.startsWith("**/")) {
-            candidates += normalized.removePrefix("**/")
-        }
-        return candidates.map { root.fileSystem.getPathMatcher("glob:$it") }
     }
 
     /**

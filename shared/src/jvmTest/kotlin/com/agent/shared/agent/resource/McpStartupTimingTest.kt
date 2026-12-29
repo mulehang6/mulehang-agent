@@ -21,7 +21,7 @@ class McpStartupTimingTest {
         Files.writeString(source, MCP_FIXTURE_SOURCE)
         val server = AgentRuntimeMcpServer(
             id = "local-timing", transport = AgentRuntimeMcpTransport.STDIO, packageId = "verification",
-            command = listOf(Path.of(System.getProperty("java.home"), "bin", "java.exe").toString(), source.toString(), requests.toString()),
+            command = listOf(ProcessHandle.current().info().command().orElseThrow(), source.toString(), requests.toString()),
         )
         McpConnectionManager().use { manager ->
             val cold = measureTime {

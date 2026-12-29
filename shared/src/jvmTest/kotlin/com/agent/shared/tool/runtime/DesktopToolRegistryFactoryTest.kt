@@ -16,13 +16,16 @@ import kotlin.test.assertTrue
  * 验证首批桌面工具是否都已注册。
  */
 class DesktopToolRegistryFactoryTest {
+    /** 工具审计输出必须留在独立的测试目录。 */
+    private val workspace by lazy { Files.createTempDirectory("tool-registry").toString() }
+
     /** 真实会话启用持久化后应向模型暴露两个 TODO 工具。 */
     @Test
     fun `persistent session registers todo tools`() {
         val path = Files.createTempDirectory("mulehang-todo-tools").resolve("mulehang.db")
         DesktopPersistenceDatabase.open(path).use { database ->
             val registry = DesktopToolRegistryFactory(
-                workspacePath = "D:\\repo",
+                workspacePath = workspace,
                 permissionPreset = PermissionPreset.DEFAULT,
                 interactionBridge = fakeBridge(),
                 sessionId = "conversation",
@@ -40,7 +43,7 @@ class DesktopToolRegistryFactoryTest {
     @Test
     fun `registry should contain first batch tool names`() {
         val registry = DesktopToolRegistryFactory(
-            workspacePath = "D:\\repo",
+            workspacePath = workspace,
             permissionPreset = PermissionPreset.DEFAULT,
             interactionBridge = fakeBridge(),
         ).create()
@@ -69,7 +72,7 @@ class DesktopToolRegistryFactoryTest {
     fun `powershell approval summary should use explicit operation intent`() {
         var capturedApproval: ApprovalRequest? = null
         val toolSet = DesktopToolSet(
-            workspacePath = "D:\\repo",
+            workspacePath = workspace,
             permissionPreset = PermissionPreset.DEFAULT,
             interactionBridge = object : DesktopToolInteractionBridge {
                 override suspend fun requestQuestion(request: QuestionRequest): String = "answer"
@@ -97,7 +100,7 @@ class DesktopToolRegistryFactoryTest {
     fun `powershell should reject blank operation intent before requesting approval`() {
         var approvalRequested = false
         val toolSet = DesktopToolSet(
-            workspacePath = "D:\\repo",
+            workspacePath = workspace,
             permissionPreset = PermissionPreset.DEFAULT,
             interactionBridge = object : DesktopToolInteractionBridge {
                 override suspend fun requestQuestion(request: QuestionRequest): String = "answer"
@@ -134,7 +137,7 @@ class DesktopToolRegistryFactoryTest {
             },
         )
         val toolSet = DesktopToolSet(
-            workspacePath = "D:\\workspace",
+            workspacePath = workspace,
             permissionPreset = PermissionPreset.DEFAULT,
             interactionBridge = fakeBridge(),
             isCancelled = { true },
@@ -147,7 +150,7 @@ class DesktopToolRegistryFactoryTest {
         )
 
         val args = requireNotNull(capturedArgs)
-        assertEquals("D:\\workspace", args.workingDirectory)
+        assertEquals(workspace, args.workingDirectory)
         assertTrue(args.isCancelled())
         assertEquals(DesktopPowerShellTool.DEFAULT_TIMEOUT_MILLIS, args.timeoutMillis)
     }
@@ -157,7 +160,7 @@ class DesktopToolRegistryFactoryTest {
     fun `ask user should prefer normalized batch questions json`() {
         var capturedQuestion: QuestionRequest? = null
         val toolSet = DesktopToolSet(
-            workspacePath = "D:\\repo",
+            workspacePath = workspace,
             permissionPreset = PermissionPreset.DEFAULT,
             interactionBridge = object : DesktopToolInteractionBridge {
                 override suspend fun requestQuestion(request: QuestionRequest): String {

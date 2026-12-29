@@ -11,6 +11,7 @@ import kotlin.test.assertEquals
 class WindowsToastActivatorTest {
     /** 注册后的 CLSID 应能创建回调接口并交付 launch 参数。 */
     @Test
+    @org.junit.jupiter.api.condition.EnabledOnOs(org.junit.jupiter.api.condition.OS.WINDOWS)
     fun `registered activator receives COM callback`() {
         checkHresult(Ole32.INSTANCE.CoInitializeEx(null, 0).toInt(), "测试初始化 COM")
         var received: String? = null

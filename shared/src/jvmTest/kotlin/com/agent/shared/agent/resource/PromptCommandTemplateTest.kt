@@ -9,6 +9,15 @@ import kotlin.test.assertTrue
 
 /** 验证 Pi prompts 参数替换、Skill 命令与显式资源重载语义。 */
 class PromptCommandTemplateTest {
+    /** 保留 Windows 路径分隔符，同时继续支持转义引号。 */
+    @Test
+    fun windowsPathArgumentsKeepSeparators() {
+        assertEquals(
+            listOf("C:\\project files\\App.kt", "src\\main", "a\"b"),
+            parsePromptCommandArguments("\"C:\\project files\\App.kt\" src\\main a\\\"b"),
+        )
+    }
+
     /** 带引号参数、默认值与切片替换必须按同一解析顺序展开。 */
     @Test
     fun `should expand quoted prompt arguments defaults and slices`() {
@@ -58,7 +67,25 @@ class PromptCommandTemplateTest {
         assertIs<AgentCommandExpansion.InsertText>(expansion)
         assertTrue(expansion.text.contains("Review carefully"))
         assertTrue(expansion.text.endsWith("User: \"inspect tests\""))
+        val multiline = assertIs<AgentCommandExpansion.InsertText>(snapshot.expandSlashCommand("/skill:review a\nb"))
+        assertTrue(multiline.text.endsWith("User: a\nb"))
         assertIs<AgentCommandExpansion.ReloadResources>(snapshot.expandSlashCommand("/reload"))
+    }
+
+    /** 同一目录从未信任到信任再撤销时，命令列表不能继续使用旧权限。 */
+    @Test
+    fun trustChangesInvalidateCommands() {
+        val home = Files.createTempDirectory("prompt-home")
+        val workspace = Files.createTempDirectory("prompt-workspace")
+        val prompts = Files.createDirectories(workspace.resolve("commands"))
+        Files.writeString(prompts.resolve("local.md"), "项目命令")
+        val request = AgentResourceLoadRequest(
+            userHome = home, workspacePath = workspace, projectPromptDirectories = listOf(prompts),
+        )
+        val runtime = AgentResourceRuntime()
+        assertTrue(runtime.snapshotFor(request).commands.none { it.name == "local" })
+        assertTrue(runtime.snapshotFor(request.copy(projectTrusted = true)).commands.any { it.name == "local" })
+        assertTrue(runtime.snapshotFor(request).commands.none { it.name == "local" })
     }
 
     /** 同一工作区只读已发布快照；文件变更直到用户显式 reload 才会影响下一轮。 */

@@ -38,6 +38,7 @@ class AgentResourceLoader {
         )
         return AgentResourceSnapshot(
             version = version,
+            projectTrusted = request.projectTrusted,
             workspacePath = request.workspacePath?.normalizedExistingOrAbsolute(),
             contextDocuments = discoverAgentInstructionResources(request, diagnostics),
             skills = skills,

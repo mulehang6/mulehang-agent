@@ -59,12 +59,12 @@ internal class ChatResourceController(private val window: ChatWindowState) {
 
     /** provider 缺失时返回空快照，避免注入另一个工作区的旧资源。 */
     fun refreshFor(workspacePath: String): AgentResourceSnapshot =
-        window.resourceSnapshotProvider(workspacePath)?.also { next ->
+        (window.resourceSnapshotProvider(workspacePath) ?: AgentResourceSnapshot.empty()).also { next ->
             if (window.resourceSnapshot.version != next.version ||
                 window.resourceSnapshot.workspacePath != next.workspacePath
             ) window.runtimeResourceDiagnostics = emptyList()
             window.resourceSnapshot = next
-        } ?: AgentResourceSnapshot.empty()
+        }
 
     /** 发送后的读取离开 UI 线程，只发布当前工作区对应的结果。 */
     suspend fun loadForRun(workspacePath: String): AgentResourceSnapshot {
@@ -83,6 +83,8 @@ internal class ChatResourceController(private val window: ChatWindowState) {
         val next = withContext(window.resourceDispatcher) {
             window.resourceReloader(workspacePath)
         } ?: return false
+        // 重载期间用户可能已切换工作区，新页面不能显示旧工作区的命令。
+        if ((window.ui.activeConversationOrNull?.workspacePath ?: window.ui.newWorkspacePath) != workspacePath) return false
         window.resourceSnapshot = next
         window.runtimeResourceDiagnostics = emptyList()
         return true

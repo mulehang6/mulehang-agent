@@ -50,6 +50,13 @@ internal class ChatDraftController(private val window: ChatWindowState) {
         )
     }
 
+    /** 仅替换首个命令词，保留原有参数及其分隔符。 */
+    fun insertPromptCommand(name: String) {
+        val ui = window.ui
+        val next = completePromptCommand(ui.draft, ui.draftSelectionStart, name) ?: return
+        updateDraft(next.text, next.selectionStart)
+    }
+
     /** 更新当前草稿附件并触发输入区重绘。 */
     fun updateAttachments(attachments: List<ChatAttachmentUiState>) {
         drafts[window.ui.activeTarget.draftKey()] =
@@ -73,4 +80,13 @@ internal class ChatDraftController(private val window: ChatWindowState) {
         drafts[window.ui.activeTarget.draftKey()] =
             ComposerDraft(window.ui.draft, window.ui.draftSelectionStart, activeAttachments)
     }
+}
+
+/** 光标移回命令中间时一并替换未输入完的后缀，过期的点击不会改写普通正文。 */
+internal fun completePromptCommand(draft: String, cursor: Int, name: String): ComposerDraft? {
+    if (!draft.startsWith('/') || cursor !in 1..draft.length) return null
+    val end = draft.indexOfFirst(Char::isWhitespace).takeIf { it >= 0 } ?: draft.length
+    if (cursor > end || draft.substring(1, end).any { it == '/' || it == '\\' }) return null
+    val suffix = draft.substring(end).ifEmpty { " " }
+    return ComposerDraft("/$name$suffix", name.length + 2)
 }

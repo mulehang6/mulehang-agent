@@ -39,6 +39,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathMeasure
@@ -76,8 +77,8 @@ import com.agent.app.design.JewelSurfaceRole
 import com.agent.app.platform.openFileWithWindowsDefaultApplication
 import com.agent.app.platform.readClipboardImageAsPng
 import com.agent.shared.chat.model.ExecutionState
-import com.agent.shared.tool.model.PermissionPreset
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jetbrains.jewel.foundation.theme.JewelTheme
@@ -105,7 +106,7 @@ internal fun composerInputContentOffset(): DpOffset = DpOffset(
 )
 
 /**
- * 原型 composer。
+ * 装配草稿编辑、补全和发送动作。
  */
 @Composable
 internal fun ComposerPanel(
@@ -116,88 +117,84 @@ internal fun ComposerPanel(
 ) {
     val activeConversation = state.ui.activeConversationOrNull
     val executionState = activeConversation?.executionState ?: ExecutionState.Idle
-    val composerBorderTransition = rememberInfiniteTransition(label = "composer-border-flow")
-    val composerBorderProgress by composerBorderTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(COMPOSER_BORDER_FLOW_DURATION_MILLIS, easing = LinearEasing),
-        ),
-        label = "composer-border-progress",
-    )
-    val permissionPreset = activeConversation?.permissionPreset ?: PermissionPreset.DEFAULT
+    val composerBorderProgress = if (shouldAnimateComposerBorder(executionState)) {
+        rememberInfiniteTransition(label = "composer-border-flow").animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(COMPOSER_BORDER_FLOW_DURATION_MILLIS, easing = LinearEasing)),
+            label = "composer-border-progress",
+        )
+    } else null
+    val permissionPreset = activeConversation?.permissionPreset ?: state.ui.permissionPreset
     val composerBorderColor = composerBorderTone(permissionPreset)
-    var draftFieldValue by remember { mutableStateOf(TextFieldValue(state.ui.draft)) }
-    var commandSelectionIndex by remember { mutableIntStateOf(0) }
-    var referenceSelectionIndex by remember { mutableIntStateOf(0) }
-    var commandBrowserDismissed by remember { mutableStateOf(false) }
-    var referenceBrowserDismissed by remember { mutableStateOf(false) }
-    var suppressComposerEnterKeyUp by remember { mutableStateOf(false) }
-    var workspaceReferences by remember { mutableStateOf<List<WorkspaceFileReference>>(emptyList()) }
+    val target = state.ui.activeTarget
+    var draftFieldValue by remember(target) {
+        mutableStateOf(TextFieldValue(state.ui.draft, TextRange(state.ui.draftSelectionStart)))
+    }
+    var inputWidth by remember { mutableIntStateOf(0) }
+    var enterHeld by remember(target) { mutableStateOf(false) }
+    var submitOnRelease by remember(target) { mutableStateOf(false) }
     val inputScrollState = rememberScrollState()
     val composerFocusRequester = remember { FocusRequester() }
     val scope = rememberCoroutineScope()
     var inputViewportHeight by remember { mutableStateOf(0) }
     val inputContentOffset = composerInputContentOffset()
     val iconActionButtonStyle = composerIconActionButtonStyle()
-    val slashQuery = activeSlashCommandQuery(state.ui.draft, state.ui.draftSelectionStart)
-    val referenceQuery = activeWorkspaceReferenceQuery(state.ui.draft, state.ui.draftSelectionStart)
-    val matchingCommands = state.availablePromptCommands.filter { command ->
-        slashQuery == null || command.name.contains(slashQuery, ignoreCase = true) ||
-                command.description.contains(slashQuery, ignoreCase = true)
-    }
-    val commandBrowserVisible = slashQuery != null && !commandBrowserDismissed
-    val referenceBrowserVisible = !commandBrowserVisible && referenceQuery != null && !referenceBrowserDismissed
+    val draft = state.ui.draft
+    val cursor = state.ui.draftSelectionStart
+    val editing = draftFieldValue.selection.collapsed && draftFieldValue.composition == null
+    val slashQuery = if (editing) activeSlashCommandQuery(draft, cursor) else null
+    val referenceQuery = if (editing) activeWorkspaceReferenceQuery(draft, cursor) else null
+    var dismissed by remember(target, slashQuery, referenceQuery) { mutableStateOf(false) }
+    val commandMode = slashQuery != null
+    val visible = !dismissed && (commandMode || referenceQuery != null)
+    val commands = state.availablePromptCommands
+    val matches = remember(commands, slashQuery) { matchingPromptCommands(commands, slashQuery) }
+    val workspace = activeConversation?.workspacePath ?: state.ui.newWorkspacePath
+    var references by remember(workspace, referenceQuery) { mutableStateOf(emptyList<WorkspaceFileReference>()) }
+    val count = if (commandMode) matches.size else references.size
+    var selected by remember(target, slashQuery, referenceQuery, count) { mutableIntStateOf(0) }
 
-    LaunchedEffect(state.ui.draft, state.ui.draftSelectionStart) {
-        val selectionStart = state.ui.draftSelectionStart.coerceIn(0, state.ui.draft.length)
-        if (
-            draftFieldValue.text != state.ui.draft ||
-            draftFieldValue.selection.start != selectionStart ||
-            draftFieldValue.selection.end != selectionStart
-        ) {
-            draftFieldValue = TextFieldValue(state.ui.draft, selection = TextRange(selectionStart))
+    /** 鼠标和键盘共用同一个选择快照，文件校验失败时保留候选。 */
+    fun insert(index: Int) {
+        if (commandMode) {
+            state.insertPromptCommand(matches.getOrNull(index) ?: return)
+        } else {
+            val reference = references.getOrNull(index) ?: return
+            if (state.attachWorkspaceFile(reference.absolutePath) != null) return
         }
-        inputScrollState.scrollTo(inputScrollState.maxValue)
+        dismissed = true
+        composerFocusRequester.requestFocus()
+    }
+
+    LaunchedEffect(target, draft, cursor) {
+        if (draftFieldValue.text != draft || draftFieldValue.selection.start != cursor) {
+            draftFieldValue = TextFieldValue(draft, selection = TextRange(cursor))
+        }
+        if (cursor == draft.length) inputScrollState.scrollTo(inputScrollState.maxValue)
     }
     LaunchedEffect(state.ui.composerFocusRequestId) {
         if (state.ui.composerFocusRequestId > 0L) composerFocusRequester.requestFocus()
     }
-    LaunchedEffect(slashQuery) {
-        commandBrowserDismissed = false
-    }
-    LaunchedEffect(referenceQuery) {
-        referenceBrowserDismissed = false
-    }
-    LaunchedEffect(matchingCommands) {
-        commandSelectionIndex = commandSelectionIndex.coerceIn(0, (matchingCommands.lastIndex).coerceAtLeast(0))
-    }
-    LaunchedEffect(activeConversation?.workspacePath, state.ui.newWorkspacePath, referenceQuery) {
-        workspaceReferences = if (referenceQuery == null) {
-            emptyList()
-        } else {
-            withContext(Dispatchers.IO) {
-                discoverWorkspaceFileReferences(
-                    workspacePath = activeConversation?.workspacePath ?: state.ui.newWorkspacePath,
-                    query = referenceQuery,
-                )
+    LaunchedEffect(workspace, referenceQuery, visible) {
+        if (referenceQuery != null && visible) {
+            kotlinx.coroutines.delay(90)
+            references = withContext(Dispatchers.IO) {
+                discoverWorkspaceFileReferences(workspace, referenceQuery) { !isActive }
             }
         }
-    }
-    LaunchedEffect(workspaceReferences) {
-        referenceSelectionIndex = referenceSelectionIndex.coerceIn(0, workspaceReferences.lastIndex.coerceAtLeast(0))
     }
 
     JewelSurface(
         role = JewelSurfaceRole.INPUT,
-        radius = 18.dp,
+        radius = 12.dp,
         solidColor = ComposerBackground,
         borderColor = Color.Transparent,
         modifier = modifier.drawWithContent {
             drawContent()
-            val stroke = 2.dp.toPx()
+            val stroke = 1.5.dp.toPx()
             val inset = stroke / 2f
-            val corner = 18.dp.toPx()
+            val corner = 12.dp.toPx()
             val staticColor = composerBorderColor.copy(alpha = 0.72f)
             val borderPath = Path().apply {
                 addRoundRect(
@@ -216,9 +213,9 @@ internal fun ComposerPanel(
                 color = staticColor,
                 style = Stroke(width = stroke),
             )
-            if (shouldAnimateComposerBorder(executionState)) {
+            if (composerBorderProgress != null) {
                 val pathMeasure = PathMeasure().apply { setPath(borderPath, forceClosed = true) }
-                composerBorderFlowSegments(pathMeasure.length, composerBorderProgress).forEach { segment ->
+                composerBorderFlowSegments(pathMeasure.length, composerBorderProgress.value).forEach { segment ->
                     val flowPath = Path()
                     if (pathMeasure.getSegment(segment.startDistance, segment.endDistance, flowPath)) {
                         drawPath(
@@ -232,8 +229,8 @@ internal fun ComposerPanel(
         },
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             if (state.activeDraftAttachments.isNotEmpty()) {
                 Row(
@@ -270,33 +267,15 @@ internal fun ComposerPanel(
                 }
             }
 
-            if (commandBrowserVisible) {
-                SlashCommandBrowser(
-                    commands = matchingCommands,
-                    selectedIndex = commandSelectionIndex,
-                    onCommandSelected = { command ->
-                        state.insertPromptCommand(command)
-                        commandBrowserDismissed = true
-                    },
-                )
-            } else if (referenceBrowserVisible) {
-                WorkspaceFileReferenceBrowser(
-                    references = workspaceReferences,
-                    selectedIndex = referenceSelectionIndex,
-                    onReferenceSelected = { reference ->
-                        if (state.attachWorkspaceFile(reference.absolutePath) == null) {
-                            referenceBrowserDismissed = true
-                        }
-                    },
-                )
-            }
-
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(ComposerInputBackground, RoundedCornerShape(12.dp))
-                    .onSizeChanged { size -> inputViewportHeight = size.height }
+                    .clip(RoundedCornerShape(7.dp))
+                    .background(ComposerInputBackground, RoundedCornerShape(7.dp))
+                    .onSizeChanged { size ->
+                        inputViewportHeight = size.height
+                        inputWidth = size.width
+                    }
                     .onPointerEvent(
                         eventType = PointerEventType.Move,
                         pass = PointerEventPass.Final,
@@ -311,6 +290,29 @@ internal fun ComposerPanel(
                     }
                     .heightIn(max = composerInputMaxHeight),
             ) {
+                if (visible && inputWidth > 0) {
+                    ComposerReferenceBrowser(
+                        widthPx = inputWidth,
+                        commandMode = commandMode,
+                        count = count,
+                        selectedIndex = selected,
+                        onSelect = { selected = it },
+                        onInsert = ::insert,
+                        onDismiss = { dismissed = true },
+                    ) { index ->
+                        if (commandMode) {
+                            val command = matches[index]
+                            val hint = command.argumentHint?.takeIf(String::isNotBlank)
+                            CompletionLabel(
+                                "/${command.name}",
+                                listOfNotNull(hint, command.description).joinToString("   "),
+                                index == selected,
+                            )
+                        } else {
+                            CompletionLabel("@${references[index].relativePath}", null, index == selected)
+                        }
+                    }
+                }
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -330,16 +332,26 @@ internal fun ComposerPanel(
                         },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 72.dp)
+                            .heightIn(min = 56.dp)
                             .focusRequester(composerFocusRequester)
+                            .onFocusChanged {
+                                if (!it.hasFocus) {
+                                    enterHeld = false
+                                    submitOnRelease = false
+                                }
+                            }
                             .onPreviewKeyEvent { event ->
-                                if (
-                                    event.type == KeyEventType.KeyUp &&
-                                    event.key == Key.Enter &&
-                                    suppressComposerEnterKeyUp
-                                ) {
-                                    suppressComposerEnterKeyUp = false
-                                    return@onPreviewKeyEvent true
+                                if (event.key == Key.Enter) {
+                                    if (event.type == KeyEventType.KeyUp) {
+                                        enterHeld = false
+                                        val submit = submitOnRelease
+                                        submitOnRelease = false
+                                        if (!submit) return@onPreviewKeyEvent false
+                                    } else if (event.type == KeyEventType.KeyDown) {
+                                        if (enterHeld) return@onPreviewKeyEvent true
+                                        enterHeld = true
+                                        submitOnRelease = false
+                                    }
                                 }
                                 if (
                                     event.type == KeyEventType.KeyDown &&
@@ -352,77 +364,26 @@ internal fun ComposerPanel(
                                         return@onPreviewKeyEvent true
                                     }
                                 }
-                                if (commandBrowserVisible && event.type == KeyEventType.KeyDown) {
-                                    when (event.key) {
-                                        Key.DirectionDown -> {
-                                            commandSelectionIndex = (commandSelectionIndex + 1)
-                                                .coerceAtMost(matchingCommands.lastIndex.coerceAtLeast(0))
+                                if (draftFieldValue.composition != null) return@onPreviewKeyEvent false
+                                if (event.type == KeyEventType.KeyDown) {
+                                    if (visible) {
+                                        val action = completionAction(
+                                            event.key, event.isShiftPressed, event.isCtrlPressed, commandMode, count,
+                                        )
+                                        when (action) {
+                                            CompletionAction.NEXT -> selected = (selected + 1) % count
+                                            CompletionAction.PREVIOUS -> selected = (selected + count - 1) % count
+                                            CompletionAction.INSERT -> insert(selected)
+                                            CompletionAction.DISMISS -> dismissed = true
+                                            CompletionAction.CONSUME, CompletionAction.PASS -> Unit
+                                        }
+                                        if (action != CompletionAction.PASS) {
                                             return@onPreviewKeyEvent true
                                         }
-
-                                        Key.DirectionUp -> {
-                                            commandSelectionIndex = (commandSelectionIndex - 1).coerceAtLeast(0)
-                                            return@onPreviewKeyEvent true
-                                        }
-
-                                        Key.Enter,
-                                        Key.Tab,
-                                        -> {
-                                            matchingCommands.getOrNull(commandSelectionIndex)?.let { command ->
-                                                state.insertPromptCommand(command)
-                                                commandBrowserDismissed = true
-                                                suppressComposerEnterKeyUp = event.key == Key.Enter
-                                                return@onPreviewKeyEvent true
-                                            }
-                                        }
-
-                                        Key.Period -> if (event.isCtrlPressed) {
-                                            matchingCommands.getOrNull(commandSelectionIndex)?.let { command ->
-                                                state.insertPromptCommand(command)
-                                                commandBrowserDismissed = true
-                                                return@onPreviewKeyEvent true
-                                            }
-                                        }
-
-                                        Key.Escape -> {
-                                            commandBrowserDismissed = true
-                                            return@onPreviewKeyEvent true
-                                        }
-
-                                        else -> Unit
                                     }
-                                }
-                                if (referenceBrowserVisible && event.type == KeyEventType.KeyDown) {
-                                    when (event.key) {
-                                        Key.DirectionDown -> {
-                                            referenceSelectionIndex = (referenceSelectionIndex + 1)
-                                                .coerceAtMost(workspaceReferences.lastIndex.coerceAtLeast(0))
-                                            return@onPreviewKeyEvent true
-                                        }
-
-                                        Key.DirectionUp -> {
-                                            referenceSelectionIndex = (referenceSelectionIndex - 1).coerceAtLeast(0)
-                                            return@onPreviewKeyEvent true
-                                        }
-
-                                        Key.Enter,
-                                        Key.Tab,
-                                        -> {
-                                            workspaceReferences.getOrNull(referenceSelectionIndex)?.let { reference ->
-                                                if (state.attachWorkspaceFile(reference.absolutePath) == null) {
-                                                    referenceBrowserDismissed = true
-                                                }
-                                                suppressComposerEnterKeyUp = event.key == Key.Enter
-                                                return@onPreviewKeyEvent true
-                                            }
-                                        }
-
-                                        Key.Escape -> {
-                                            referenceBrowserDismissed = true
-                                            return@onPreviewKeyEvent true
-                                        }
-
-                                        else -> Unit
+                                    if (event.key == Key.Enter) {
+                                        submitOnRelease = !event.isShiftPressed
+                                        return@onPreviewKeyEvent !event.isShiftPressed
                                     }
                                 }
                                 val selectionScrollDelta = composerKeyboardSelectionScrollDelta(
@@ -457,7 +418,7 @@ internal fun ComposerPanel(
                 }
                 if (draftFieldValue.text.isEmpty()) {
                     Text(
-                        text = "描述你想完成的任务…",
+                        text = "描述任务，输入 / 选择命令，@ 引用文件",
                         color = AppMuted,
                         modifier = Modifier
                             .align(Alignment.TopStart)

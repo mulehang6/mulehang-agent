@@ -85,6 +85,19 @@ class ChatWindowAttachmentTest : ChatWindowTestFixture() {
         assertEquals(baseline, state.activeContextUsageFraction)
     }
 
+    /** 切换到资源读取失败的项目时，旧项目命令不能残留在新输入区。 */
+    @Test
+    fun missingWorkspaceResourcesClearCommands() {
+        val state = ChatWindowState(SendMessageUseCase(idleGateway()), AppSessionSnapshot(emptyList(), null))
+        val old = AgentPromptCommand(
+            name = "local", description = "项目命令", kind = AgentPromptCommandKind.PROMPT,
+            origin = AgentResourceOrigin.USER_AUTO_DISCOVERY, template = "内容",
+        )
+        state.resourceSnapshot = AgentResourceSnapshot.empty().copy(version = 1, commands = listOf(old))
+        state.refreshResourceSnapshotFor("missing")
+        assertTrue(state.availablePromptCommands.isEmpty())
+    }
+
     /** prompt 命令先插入编辑器，用户再次发送才运行；`/reload` 则直接执行资源重载控制动作。 */
     @Test
     fun `should insert prompt command before send and reload resources without creating history`() = runTest(dispatcher) {
@@ -130,6 +143,7 @@ class ChatWindowAttachmentTest : ChatWindowTestFixture() {
         state.updateDraft("/review src/App.kt")
         state.sendDraft()
         assertEquals("请审查 src/App.kt", state.ui.draft)
+        assertEquals(state.ui.draft.length, state.ui.draftSelectionStart)
         assertNull(state.ui.activeConversationOrNull)
 
         state.sendDraft()
@@ -190,6 +204,7 @@ class ChatWindowAttachmentTest : ChatWindowTestFixture() {
 
         reloadGate.complete(Unit)
         advanceUntilIdle()
+        assertEquals("next", state.ui.draft)
 
         assertTrue(state.canReloadAgentResources)
     }

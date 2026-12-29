@@ -193,16 +193,7 @@ class ChatWindowState(
     ) = draftController.updateDraft(value, selectionStart)
 
     /** 将命令浏览器中的选择插回 composer，而不是直接运行，用户仍可补充参数后再发送。 */
-    fun insertPromptCommand(command: AgentPromptCommand) {
-        val draft = ui.draft
-        val selection = ui.draftSelectionStart.coerceIn(0, draft.length)
-        val slashStart = draft.lastIndexOf('/', startIndex = (selection - 1).coerceAtLeast(0))
-            .takeIf { index -> index >= 0 && draft.substring(index + 1, selection).none(Char::isWhitespace) }
-            ?: selection
-        val replacement = "/${command.name} "
-        val nextDraft = draft.replaceRange(slashStart, selection, replacement)
-        updateDraft(nextDraft, slashStart + replacement.length)
-    }
+    fun insertPromptCommand(command: AgentPromptCommand) = draftController.insertPromptCommand(command.name)
 
     /** 当前没有 Agent 任务占用 MCP 连接时才允许重载资源。 */
     val canReloadAgentResources: Boolean

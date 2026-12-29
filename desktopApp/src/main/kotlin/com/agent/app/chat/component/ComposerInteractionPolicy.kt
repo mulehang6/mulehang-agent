@@ -139,10 +139,10 @@ internal fun activeSlashCommandQuery(
     selectionStart: Int,
 ): String? {
     val cursor = selectionStart.coerceIn(0, draft.length)
-    val prefix = draft.substring(0, cursor)
-    if (!prefix.startsWith('/')) return null
-    val query = prefix.drop(1)
-    return query.takeUnless { value -> value.any(Char::isWhitespace) }
+    if (cursor == 0 || !draft.startsWith('/')) return null
+    val word = draft.drop(1).takeWhile { !it.isWhitespace() }
+    if (cursor > word.length + 1 || '/' in word || '\\' in word) return null
+    return draft.substring(1, cursor)
 }
 
 /** 从当前光标处提取未完成的 `@` 工作区文件查询；邮件地址等普通文本不会触发。 */

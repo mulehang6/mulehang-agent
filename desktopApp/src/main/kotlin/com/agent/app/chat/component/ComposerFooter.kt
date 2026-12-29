@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import com.agent.app.chat.state.StreamingItems
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
@@ -35,7 +37,9 @@ internal fun FooterComposerSection(
     composerInputMaxHeight: Dp = 320.dp,
 ) {
     val activeConversation = state.ui.activeConversationOrNull
-    val planCard = activeConversation?.let { extractPlanCard(it.items) }
+    val items = activeConversation?.items
+    val planSource = (items as? StreamingItems)?.base ?: items
+    val planCard = remember(planSource) { planSource?.let(::extractPlanCard) }
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -50,8 +54,8 @@ internal fun FooterComposerSection(
     ) {
         Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .widthIn(max = 720.dp),
+                .widthIn(max = 720.dp)
+                .fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             if (planCard != null) {

@@ -28,4 +28,16 @@ class WorkspaceFileReferenceDiscoveryTest {
         val realWorkspace = workspace.toRealPath()
         assertTrue(references.all { reference -> Path.of(reference.absolutePath).startsWith(realWorkspace) })
     }
+
+    /** 目录扫描顺序不影响截断后的排序，被取消的旧查询不返回可误选的条目。 */
+    @Test
+    fun cappedAndCancelledSearch() {
+        val root = Files.createTempDirectory("workspace-search")
+        val src = Files.createDirectory(root.resolve("src"))
+        for (name in listOf("z.kt", "B.kt", "a.kt")) Files.createFile(src.resolve(name))
+        val results = discoverWorkspaceFileReferences(root.toString(), "SRC\\", maxResults = 2)
+        assertEquals(listOf("src/a.kt", "src/B.kt"), results.map { it.relativePath })
+        assertTrue(discoverWorkspaceFileReferences(root.toString(), "") { true }.isEmpty())
+        assertTrue(discoverWorkspaceFileReferences(src.resolve("z.kt").toString(), "").isEmpty())
+    }
 }

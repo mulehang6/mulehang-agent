@@ -19,7 +19,7 @@ import com.agent.app.design.ComposerBackground
 
 private val COMPOSER_CONTROL_ICON_SIZE = 36.dp
 private val COMPOSER_CONTEXT_INDICATOR_SIZE = 34.dp
-private val COMPOSER_CONTROL_GAP = 8.dp
+private val COMPOSER_CONTROL_GAP = 4.dp
 private val COMPOSER_CONTEXT_OCCLUSION_WIDTH = 24.dp
 
 /** Composer 底栏固定核心操作，将剩余宽度独占交给可压缩的选择器组。 */

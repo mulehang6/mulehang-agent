@@ -114,6 +114,23 @@ internal class ChatRunController(private val window: ChatWindowState) {
                 rejectBeforeCreation(AppError("工作目录不可用", message))
                 return
             }
+            val runResources = resourceSnapshot
+            when (val expansion = runResources.expandSlashCommand(prompt)) {
+                AgentCommandExpansion.ReloadResources -> {
+                    startResourceReload {
+                        if (ui.activeTarget == sourceTarget && ui.draft == acceptedDraft.text) updateDraft("")
+                    }
+                    return
+                }
+
+                is AgentCommandExpansion.InsertText -> {
+                    updateDraft(expansion.text)
+                    return
+                }
+
+                null -> Unit
+            }
+
             val profile = existingConversation?.let(::profileForConversation) ?: activeProfile
             if (profile == null) {
                 rejectBeforeCreation(AppError("缺少可用配置", "请先在 settings.json 中配置并启用至少一个 profile。"))
@@ -127,23 +144,6 @@ internal class ChatRunController(private val window: ChatWindowState) {
             if (inputParts.any { part -> part is UserInputPart.Image } && !profile.supportsImageInput()) {
                 rejectBeforeCreation(AppError("当前模型不支持图片输入", "请切换到支持视觉输入的模型后再发送图像。"))
                 return
-            }
-
-            val runResources = resourceSnapshot
-            when (val expansion = runResources.expandSlashCommand(prompt)) {
-                AgentCommandExpansion.ReloadResources -> {
-                    startResourceReload {
-                        ui = ui.copy(draft = "")
-                    }
-                    return
-                }
-
-                is AgentCommandExpansion.InsertText -> {
-                    ui = ui.copy(draft = expansion.text)
-                    return
-                }
-
-                null -> Unit
             }
 
             val sourceConversation = existingConversation ?: newConversation(

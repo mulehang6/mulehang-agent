@@ -114,13 +114,9 @@ internal fun ComposerSelectorStrip(
             .onPointerEvent(PointerEventType.Enter) { stripHovered = true }
             .onPointerEvent(PointerEventType.Exit) { stripHovered = false },
     ) {
-        val displays = composerSelectorDisplays(
-            slots = slots,
-            availableWidth = maxWidth,
-            textMeasurer = textMeasurer,
-            textStyle = textStyle,
-            density = density,
-        )
+        val displays = remember(slots, maxWidth, textMeasurer, textStyle, density) {
+            composerSelectorDisplays(slots, maxWidth, textMeasurer, textStyle, density)
+        }
         val compressed = displays.any { display ->
             !display.showChevron || display.label != display.slot.label
         }

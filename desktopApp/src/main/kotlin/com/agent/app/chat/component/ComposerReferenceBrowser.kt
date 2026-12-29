@@ -2,180 +2,146 @@ package com.agent.app.chat.component
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.onPointerEvent
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.agent.app.chat.state.WorkspaceFileReference
-import com.agent.app.design.AppAccent
-import com.agent.app.design.AppMuted
-import com.agent.app.design.AppSelectedBackground
-import com.agent.app.design.AppText
-import com.agent.app.design.JewelSurface
-import com.agent.app.design.JewelSurfaceRole
-import com.agent.shared.agent.resource.AgentPromptCommand
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
+import com.agent.app.design.*
 import org.jetbrains.jewel.foundation.theme.JewelTheme
 import org.jetbrains.jewel.ui.component.Text
 import org.jetbrains.jewel.ui.component.VerticalScrollbar
 
-/**
- * 不带开闭动画的 `/` 命令浏览器。选中项完全由父输入框管理，保证键盘与鼠标切换时焦点稳定。
- */
+/** 浮层锚定输入区，键盘焦点始终由编辑器持有。 */
 @Composable
-internal fun SlashCommandBrowser(
-    commands: List<AgentPromptCommand>,
+internal fun ComposerReferenceBrowser(
+    widthPx: Int,
+    commandMode: Boolean,
+    count: Int,
     selectedIndex: Int,
-    onCommandSelected: (AgentPromptCommand) -> Unit,
-    modifier: Modifier = Modifier,
+    onSelect: (Int) -> Unit,
+    onInsert: (Int) -> Unit,
+    onDismiss: () -> Unit,
+    content: @Composable RowScope.(Int) -> Unit,
 ) {
-    ComposerReferenceBrowserSurface(
-        title = "命令",
-        footer = "↑↓ 选择 · Enter / Tab / Ctrl+. 插入 · Esc 关闭",
-        modifier = modifier,
+    val density = LocalDensity.current
+    val gap = with(density) { 16.dp.roundToPx() }
+    val width = with(density) { widthPx.toDp() }.coerceAtMost(560.dp)
+    Popup(
+        popupPositionProvider = remember(gap) { CompletionPositionProvider(gap) },
+        onDismissRequest = onDismiss,
+        properties = PopupProperties(focusable = false),
     ) {
-        if (commands.isEmpty()) {
-            EmptyReferenceBrowserRow("没有匹配的命令")
-        } else {
-            commands.forEachIndexed { index, command ->
-                val selected = index == selectedIndex
+        JewelSurface(role = JewelSurfaceRole.FLOATING, radius = 8.dp, modifier = Modifier.width(width)) {
+            Column(Modifier.padding(6.dp)) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(if (selected) AppSelectedBackground else androidx.compose.ui.graphics.Color.Transparent)
-                        .clickable { onCommandSelected(command) }
-                        .padding(horizontal = 12.dp, vertical = 7.dp),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = buildString {
-                            append("/")
-                            append(command.name)
-                            command.argumentHint?.takeIf(String::isNotBlank)?.let { hint ->
-                                append("  ")
-                                append(hint)
+                        if (commandMode) "命令" else "工作区文件",
+                        style = JewelTheme.defaultTextStyle.copy(color = AppText, fontWeight = FontWeight.Medium),
+                    )
+                    Spacer(Modifier.weight(1f))
+                    if (width >= 300.dp) {
+                        Text("↑ ↓  选择     Enter / Tab  插入     Esc  关闭", color = AppMuted, fontSize = 12.sp)
+                    }
+                }
+                if (count == 0) {
+                    Text(
+                        if (commandMode) "没有匹配的命令" else "没有匹配的文件",
+                        modifier = Modifier.padding(8.dp),
+                        color = AppMuted,
+                    )
+                } else {
+                    val list = rememberLazyListState()
+                    LaunchedEffect(count, selectedIndex) {
+                        list.ensureItemVisibleMinimal(selectedIndex)
+                    }
+                    Box(Modifier.fillMaxWidth().height((40 * count.coerceAtMost(6)).dp)) {
+                        LazyColumn(state = list, modifier = Modifier.heightIn(max = 240.dp)) {
+                            items(count) { index ->
+                                CompletionRow(
+                                    selected = selectedIndex == index,
+                                    onSelect = { onSelect(index) },
+                                    onInsert = { onInsert(index) },
+                                ) { content(index) }
                             }
-                        },
-                        style = JewelTheme.defaultTextStyle.copy(
-                            color = if (selected) AppAccent else AppText,
-                            fontFamily = FontFamily.Monospace,
-                        ),
-                    )
-                    Text(
-                        text = command.description,
-                        style = JewelTheme.defaultTextStyle.copy(color = AppMuted),
-                    )
+                        }
+                        VerticalScrollbar(
+                            scrollState = list,
+                            modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
+                        )
+                    }
                 }
             }
         }
     }
 }
 
-/** 显示并选择受工作区边界约束的 `@` 文件候选。 */
+/** 只有指针真实移动时更改选择，键盘滚动经过静止鼠标不会跳回。 */
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
-internal fun WorkspaceFileReferenceBrowser(
-    references: List<WorkspaceFileReference>,
-    selectedIndex: Int,
-    onReferenceSelected: (WorkspaceFileReference) -> Unit,
-    modifier: Modifier = Modifier,
+private fun CompletionRow(
+    selected: Boolean,
+    onSelect: () -> Unit,
+    onInsert: () -> Unit,
+    content: @Composable RowScope.() -> Unit,
 ) {
-    ComposerReferenceBrowserSurface(
-        title = "引用工作区文件",
-        footer = "↑↓ 选择 · Enter / Tab 插入 · Esc 关闭",
-        modifier = modifier,
-    ) {
-        if (references.isEmpty()) {
-            EmptyReferenceBrowserRow("没有匹配的工作区文件")
-        } else {
-            references.forEachIndexed { index, reference ->
-                val selected = index == selectedIndex
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(if (selected) AppSelectedBackground else androidx.compose.ui.graphics.Color.Transparent)
-                        .clickable { onReferenceSelected(reference) }
-                        .padding(horizontal = 12.dp, vertical = 7.dp),
-                ) {
-                    Text(
-                        text = "@${reference.relativePath}",
-                        style = JewelTheme.defaultTextStyle.copy(
-                            color = if (selected) AppAccent else AppText,
-                            fontFamily = FontFamily.Monospace,
-                        ),
-                    )
-                }
-            }
-        }
-    }
-}
-
-/** 为两个引用浏览器提供静态浮层表面和可滚动条目区域。 */
-@Composable
-private fun ComposerReferenceBrowserSurface(
-    title: String,
-    footer: String,
-    modifier: Modifier,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    val scrollState = rememberScrollState()
-    JewelSurface(
-        role = JewelSurfaceRole.FLOATING,
-        radius = 12.dp,
-        modifier = modifier.fillMaxWidth(),
-    ) {
-        Box(modifier = Modifier.fillMaxWidth()) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Text(
-                    text = title,
-                    style = JewelTheme.defaultTextStyle.copy(color = AppMuted),
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                )
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 336.dp)
-                        .verticalScroll(scrollState),
-                    content = content,
-                )
-                Text(
-                    text = footer,
-                    style = JewelTheme.defaultTextStyle.copy(color = AppMuted),
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                )
-            }
-            if (scrollState.maxValue > 0) {
-                VerticalScrollbar(
-                    scrollState = scrollState,
-                    modifier = Modifier
-                        .align(Alignment.CenterEnd)
-                        .fillMaxHeight()
-                        .padding(vertical = 8.dp, horizontal = 3.dp),
-                )
-            }
-        }
-    }
-}
-
-/** 在无匹配项时保留浏览器尺寸与键盘提示，避免输入区突然跳动。 */
-@Composable
-private fun EmptyReferenceBrowserRow(text: String) {
-    Text(
-        text = text,
-        style = JewelTheme.defaultTextStyle.copy(color = AppMuted),
-        modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+    Row(
+        modifier = Modifier.fillMaxWidth().height(40.dp)
+            .clip(RoundedCornerShape(5.dp))
+            .background(if (selected) AppSelectedBackground else Color.Transparent)
+            .semantics { this.selected = selected }
+            .onPointerEvent(PointerEventType.Move) { onSelect() }
+            .clickable(onClick = onInsert)
+            .padding(start = 9.dp, end = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        content = content,
     )
+}
+
+/** 名称和描述各占一列，长路径和多行描述不改变行高。 */
+@Composable
+internal fun RowScope.CompletionLabel(name: String, description: String?, selected: Boolean) {
+    Text(
+        name,
+        modifier = if (description.isNullOrBlank()) Modifier.weight(1f) else Modifier.weight(0.46f),
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        style = JewelTheme.defaultTextStyle.copy(
+            color = AppText,
+            fontFamily = FontFamily.Monospace,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+        ),
+    )
+    if (!description.isNullOrBlank()) {
+        Text(
+            description,
+            modifier = Modifier.weight(0.54f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            color = AppMuted,
+        )
+    }
 }

@@ -35,6 +35,7 @@ internal fun parsePromptCommandArguments(raw: String): List<String> {
 
     raw.forEach { character ->
         if (escaping) {
+            if (character != '\\' && character != '\'' && character != '"') buffer.append('\\')
             buffer.append(character)
             started = true
             escaping = false
@@ -124,7 +125,7 @@ fun AgentResourceSnapshot.expandSlashCommand(input: String): AgentCommandExpansi
     }
 }
 
-private val SLASH_COMMAND_PATTERN = Regex("^/([^\\s]+)(?:\\s+(.*))?$")
+private val SLASH_COMMAND_PATTERN = Regex("^/([^\\s]+)(?:\\s+(.*))?$", RegexOption.DOT_MATCHES_ALL)
 private val ARGUMENTS_DEFAULT_PATTERN = Regex("\\$\\{ARGUMENTS:-([^}]*)}")
 private val ALL_ARGUMENTS_DEFAULT_PATTERN = Regex("\\$\\{@:-([^}]*)}")
 private val INDEXED_DEFAULT_PATTERN = Regex("\\$\\{(\\d+):-([^}]*)}")

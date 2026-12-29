@@ -139,6 +139,8 @@ data class AgentResourceSnapshot(
     val diagnostics: List<AgentResourceDiagnostic>,
     /** 由受信任扩展包声明、需要附加到全局 Hook 的规则。 */
     val hookSettings: AgentHookSettings = AgentHookSettings(),
+    /** 工作区信任变化后不能继续复用按旧权限生成的命令和技能列表。 */
+    val projectTrusted: Boolean = false,
 ) {
     /** 将可注入内容折叠为跨平台 Agent 请求可携带的不可变系统提示词附录。 */
     fun toRuntimeResources(): AgentRuntimeResources = AgentRuntimeResources(

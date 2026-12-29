@@ -162,7 +162,7 @@ internal fun ComposerPermissionMenuButton(
                     true
                 },
                 horizontalAlignment = androidx.compose.ui.Alignment.End,
-                style = menuStyle,
+                menuStyle = menuStyle,
                 popupProperties = PopupProperties(focusable = keyboardTriggeredPopup || openedWithKeyboard),
             ) {
                 PermissionPreset.entries.forEach { preset ->

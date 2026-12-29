@@ -33,7 +33,7 @@ internal fun estimateContextUsage(
 ): Float {
     val window = contextWindow?.takeIf { it > 0 } ?: return 0f
     val estimatedTokens = agentSystemPromptEstimatedTokenCount() +
-        items.sumOf(::estimateTokens) +
+        ((items as? StreamingItems)?.tokenCount ?: items.sumOf(::estimateTokens)) +
         attachmentCount * ATTACHMENT_TOKEN_ESTIMATE
     return (estimatedTokens.toFloat() / window).coerceIn(0f, 1f)
 }

@@ -69,6 +69,7 @@ internal fun buildConversationForest(conversations: List<ChatConversationUiState
 /** 最近一条用户消息的首行优先用作任务副标题。 */
 internal fun buildTaskSubtitle(conversation: ChatConversationUiState): String = conversation.items
     .asReversed()
+    .asSequence()
     .filterIsInstance<ChatMessageItem>()
     .firstOrNull { it.message.role == ChatRole.User }
     ?.message

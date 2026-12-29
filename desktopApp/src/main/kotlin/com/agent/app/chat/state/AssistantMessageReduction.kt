@@ -84,7 +84,7 @@ internal fun appendReasoningDelta(
             expanded = true,
             isStreaming = true,
         )
-        normalizedConversation.copy(items = updatedItems)
+        normalizedConversation.copy(items = updatedItems).withRecalculatedContextUsage(contextWindow)
     }
 }
 

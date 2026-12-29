@@ -388,7 +388,7 @@ internal class ChatRunController(private val window: ChatWindowState) {
                 ?.let(::contextWindowForConversation)
                 ?: activeContextWindow()
             mutateConversation(conversationId) { conversation ->
-                val updated = applyConversationEntryEvent(
+                val updated = conversation.updateStreamingLeaf(event, contextWindow) ?: applyConversationEntryEvent(
                     conversation = reduceAgentEvent(conversation, event, contextWindow),
                     event = event,
                     idFactory = { UUID.randomUUID().toString() },

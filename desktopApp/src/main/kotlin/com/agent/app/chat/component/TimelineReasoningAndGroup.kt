@@ -19,7 +19,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.PointerEventType
@@ -45,45 +45,26 @@ internal fun TimelineReasoningItem(item: ReasoningItem, navigationExpanded: Bool
     val expansion = remember(item.startedAtMillis) { TimelineExpansionState() }
     val expanded = expansion.expanded(item.isStreaming, navigationExpanded)
     val reasoningTint = timelineReasoningTint(item.isStreaming)
-    val shimmerTransition = rememberInfiniteTransition(label = "thinking-shimmer")
-    val shimmerOffset by shimmerTransition.animateFloat(
-        initialValue = -120f,
-        targetValue = 180f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1_100, easing = LinearEasing),
-        ),
-        label = "thinking-shimmer-offset",
+    val headlineStyle = JewelTheme.defaultTextStyle.copy(
+        color = reasoningTint,
+        fontWeight = FontWeight.Medium,
+        fontSize = REASONING_HEADLINE_FONT_SIZE_SP.sp,
     )
-    val headlineBrush = Brush.linearGradient(
-        colors = listOf(AppMuted, Color(0xFFEAF2FF), AppMuted),
-        start = Offset(shimmerOffset, 0f),
-        end = Offset(shimmerOffset + 120f, 0f),
-    )
-    val headlineStyle = if (item.isStreaming) {
-        JewelTheme.defaultTextStyle.copy(
-            brush = headlineBrush,
-            fontWeight = FontWeight.SemiBold,
-            fontSize = REASONING_HEADLINE_FONT_SIZE_SP.sp,
-        )
-    } else {
-        JewelTheme.defaultTextStyle.copy(
-            color = reasoningTint,
-            fontWeight = FontWeight.SemiBold,
-            fontSize = REASONING_HEADLINE_FONT_SIZE_SP.sp,
-        )
-    }
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Row(
-            modifier = Modifier.clickable { expansion.toggle(item.isStreaming, navigationExpanded) },
+            modifier = Modifier.padding(start = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             TimelineReasoningGlyph(streaming = item.isStreaming, tint = reasoningTint)
             Text(
                 text = buildReasoningHeadline(item),
-                modifier = Modifier.padding(start = 7.dp),
+                modifier = Modifier.padding(start = 7.dp).clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                ) { expansion.toggle(item.isStreaming, navigationExpanded) },
                 style = headlineStyle,
             )
         }
@@ -96,6 +77,9 @@ internal fun TimelineReasoningItem(item: ReasoningItem, navigationExpanded: Bool
         ) {
             Text(
                 text = item.displayText,
+                modifier = Modifier.padding(start = 13.dp, top = 4.dp).drawBehind {
+                    drawLine(AppLine, Offset.Zero, Offset(0f, size.height), 1.dp.toPx())
+                }.padding(start = 15.dp),
                 style = JewelTheme.defaultTextStyle.copy(
                     color = AppMuted,
                     fontSize = REASONING_BODY_FONT_SIZE_SP.sp,
@@ -119,7 +103,7 @@ internal fun TimelineToolGroup(
     val expansion = remember(items.map(ToolEventItem::toolCallId)) { TimelineExpansionState() }
     val expanded = expansion.expanded(initialTimelineToolGroupExpanded(), navigationExpanded)
     var hovered by remember(items.map(ToolEventItem::toolCallId)) { mutableStateOf(false) }
-    val displayItems = items.map { item -> rememberTimelineToolDisplayItem(item) }
+    val displayItems = items
     val chevronRotation by animateFloatAsState(
         targetValue = toolEventChevronRotation(expanded),
         animationSpec = tween(
@@ -131,21 +115,11 @@ internal fun TimelineToolGroup(
     val groupGlyph = timelineToolGroupGlyph(displayItems)
     val groupTint = timelineToolGroupTint(displayItems)
     val groupTitleTint = timelineToolTitleTint(hovered = hovered, restingTint = AppMuted)
-    val summaries = toolGroupSummaries(displayItems)
+    val summaries = remember(items) { toolGroupSummaries(items).joinToString("  ·  ") }
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .onPointerEvent(PointerEventType.Enter) { hovered = true }
-                .onPointerEvent(PointerEventType.Exit) {
-                    hovered = false
-                }
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-            ) {
-                 expansion.toggle(initialTimelineToolGroupExpanded(), navigationExpanded)
-            }
                 .padding(horizontal = 4.dp, vertical = TOOL_EVENT_ROW_VERTICAL_PADDING_DP.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -164,42 +138,24 @@ internal fun TimelineToolGroup(
                     iconSize = 20.dp,
                 )
             }
-            Row(
-                modifier = Modifier
-                    .padding(start = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                summaries.forEachIndexed { index, summary ->
-                    key(summary) {
-                        AnimatedVisibility(
-                            visible = true,
-                            enter = fadeIn(tween(durationMillis = 160)),
-                            exit = ExitTransition.None,
-                        ) {
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                if (index > 0) {
-                                    Text(
-                                        text = "·",
-                                        style = JewelTheme.defaultTextStyle.copy(color = AppMuted),
-                                    )
-                                }
-                                Text(
-                                    text = summary,
-                                    style = JewelTheme.defaultTextStyle.copy(
-                                        color = groupTitleTint,
-                                        fontSize = TOOL_GROUP_TITLE_FONT_SIZE_SP.sp,
-                                        fontWeight = FontWeight.Medium,
-                                    ),
-                                )
-                            }
-                        }
-                    }
-                }
-            }
+            Text(
+                text = summaries,
+                modifier = Modifier.padding(start = 6.dp).weight(1f, fill = false)
+                    .onPointerEvent(PointerEventType.Enter) { hovered = true }
+                    .onPointerEvent(PointerEventType.Exit) { hovered = false }
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) { expansion.toggle(initialTimelineToolGroupExpanded(), navigationExpanded) },
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = JewelTheme.defaultTextStyle.copy(
+                    color = groupTitleTint,
+                    fontSize = TOOL_GROUP_TITLE_FONT_SIZE_SP.sp,
+                    fontWeight = FontWeight.Medium,
+                ),
+            )
+            Text("  ·  ${items.size}", color = AppMuted, fontSize = 12.sp)
             Spacer(modifier = Modifier.width(TOOL_GROUP_CHEVRON_GAP_DP.dp))
             TimelineToolChevronSlot(
                 visible = shouldShowTimelineToolChevron(hovered),
@@ -267,7 +223,7 @@ internal fun TimelineAnswersItem(item: AnsweredQuestionsItem) {
             ) {
             AnswersGlyphIcon(tint = AppText)
             Text(
-                text = "Answers",
+                text = "已回答的问题",
                 modifier = Modifier
                     .onPointerEvent(PointerEventType.Enter) { hovered = true }
                     .onPointerEvent(PointerEventType.Exit) { hovered = false }

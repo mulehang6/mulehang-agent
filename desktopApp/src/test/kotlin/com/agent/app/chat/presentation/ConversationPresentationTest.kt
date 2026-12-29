@@ -42,7 +42,7 @@ class ConversationPresentationTest {
      */
     @Test
     fun `should format completed reasoning duration in seconds`() {
-        assertEquals("Thought for 2s", buildReasoningDurationLabel(2_001))
+        assertEquals("思考了 2 秒", buildReasoningDurationLabel(2_001))
     }
 
     /**
@@ -50,7 +50,7 @@ class ConversationPresentationTest {
      */
     @Test
     fun `should format subsecond reasoning duration in milliseconds`() {
-        assertEquals("Thought for 430ms", buildReasoningDurationLabel(430))
+        assertEquals("思考了 430 毫秒", buildReasoningDurationLabel(430))
     }
 
     /**
@@ -70,9 +70,9 @@ class ConversationPresentationTest {
      */
     @Test
     fun `should replace thinking headline with completed duration`() {
-        assertEquals("Thinking...", buildReasoningHeadline(ReasoningItem(isStreaming = true)))
+        assertEquals("正在思考…", buildReasoningHeadline(ReasoningItem(isStreaming = true)))
         assertEquals(
-            "Thought for 2s",
+            "思考了 2 秒",
             buildReasoningHeadline(ReasoningItem(isStreaming = false, durationMillis = 2_001)),
         )
     }

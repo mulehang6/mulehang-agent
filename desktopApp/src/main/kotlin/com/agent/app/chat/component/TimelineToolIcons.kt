@@ -4,10 +4,8 @@ package com.agent.app.chat.component
 
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -19,23 +17,23 @@ import androidx.compose.ui.unit.dp
 /** 绘制思考块标题前的闪光图标；流式思考中使用克制的呼吸反馈。 */
 @Composable
 internal fun TimelineReasoningGlyph(streaming: Boolean, tint: Color) {
-    val transition = rememberInfiniteTransition(label = "timeline-reasoning-glyph-motion")
-    val scale by transition.animateFloat(
-        initialValue = 0.94f,
-        targetValue = 1.08f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 900),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "timeline-reasoning-glyph-breathe",
-    )
+    val scale = if (streaming) {
+        rememberInfiniteTransition(label = "timeline-reasoning-glyph-motion").animateFloat(
+            initialValue = 0.94f,
+            targetValue = 1.08f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 900),
+                repeatMode = RepeatMode.Reverse,
+            ),
+            label = "timeline-reasoning-glyph-breathe",
+        )
+    } else null
     Canvas(
         modifier = Modifier
-            .padding(start = 12.dp)
             .size(16.dp)
             .graphicsLayer {
-                scaleX = if (streaming) scale else 1f
-                scaleY = if (streaming) scale else 1f
+                scaleX = scale?.value ?: 1f
+                scaleY = scale?.value ?: 1f
             },
     ) {
         val center = Offset(size.width * 0.5f, size.height * 0.5f)
@@ -55,20 +53,21 @@ internal fun TimelineToolGlyphIcon(
     running: Boolean,
     iconSize: Dp = 18.dp,
 ) {
-    val transition = rememberInfiniteTransition(label = "timeline-tool-glyph-motion")
-    val progress by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1_800, easing = LinearEasing),
-        ),
-        label = "timeline-tool-glyph-progress",
-    )
-    val animatedProgress = if (running) progress else 0f
+    val progress = if (running) {
+        rememberInfiniteTransition(label = "timeline-tool-glyph-motion").animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1_800, easing = LinearEasing),
+            ),
+            label = "timeline-tool-glyph-progress",
+        )
+    } else null
     Canvas(
         modifier = Modifier.size(iconSize),
     ) {
         val stroke = 1.5.dp.toPx()
+        val animatedProgress = progress?.value ?: 0f
         when (glyph) {
             TimelineToolGlyph.SEARCH -> {
                 listOf(0.3f, 0.5f, 0.7f).forEach { yRatio ->

@@ -299,7 +299,7 @@ class ChatTimelinePresentationTest {
 
         assertEquals(TimelineToolGlyph.EDIT, timelineToolGroupGlyph(items))
         assertEquals(AppDanger, timelineToolGroupTint(items))
-        assertEquals(listOf("Read files", "Edited files", "Searched files"), toolGroupSummaries(items))
+        assertEquals(listOf("读取文件", "编辑文件", "搜索文件"), toolGroupSummaries(items))
         assertEquals(listOf("apply_patch", "list_dir"), visibleToolCardStack(items).map(ToolEventItem::toolName))
     }
 
@@ -347,7 +347,7 @@ class ChatTimelinePresentationTest {
     @Test
     fun `should append stable semantic summaries for tool groups`() {
         assertEquals(
-            listOf("Searched files", "Ran commands", "Edited files", "Used tools"),
+            listOf("搜索文件", "运行命令", "编辑文件", "调用工具"),
             toolGroupSummaries(
                 listOf(
                     presentationToolEvent("list_directory", ToolEventStatus.Started),
@@ -409,8 +409,8 @@ class ChatTimelinePresentationTest {
     /** 工具区域需采用较大的文字与从容的展开节奏，标题不再整段替换。 */
     @Test
     fun `should use readable slow motion metrics for tool activity`() {
-        assertEquals(16, TOOL_GROUP_TITLE_FONT_SIZE_SP)
-        assertEquals(15, TOOL_ROW_FONT_SIZE_SP)
+        assertEquals(13, TOOL_GROUP_TITLE_FONT_SIZE_SP)
+        assertEquals(13, TOOL_ROW_FONT_SIZE_SP)
         assertEquals(160, TOOL_GROUP_EXPAND_DURATION_MILLIS)
         assertEquals(140, TOOL_GROUP_COLLAPSE_DURATION_MILLIS)
         assertEquals(150, TOOL_ROW_EXPAND_DURATION_MILLIS)
@@ -452,7 +452,7 @@ class ChatTimelinePresentationTest {
     /** 思考内容保持块级展示时，标题与正文都应具备清晰的可读字号。 */
     @Test
     fun `should use larger typography for the reasoning block`() {
-        assertEquals(16, REASONING_HEADLINE_FONT_SIZE_SP)
+        assertEquals(13, REASONING_HEADLINE_FONT_SIZE_SP)
         assertEquals(15, REASONING_BODY_FONT_SIZE_SP)
     }
 

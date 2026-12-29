@@ -26,40 +26,11 @@ import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.milliseconds
 import org.jetbrains.jewel.foundation.theme.JewelTheme
 import org.jetbrains.jewel.ui.component.Text
-/**
- * 暂存工具事件的展示状态，使快速完成的非终端工具仍可展示完整的运行图标动效。
- */
-@Composable
-internal fun rememberTimelineToolDisplayItem(item: ToolEventItem): ToolEventItem {
-    val identity = toolEventExpansionIdentity(item)
-    var displayItem by remember(identity) { mutableStateOf(initialTimelineToolDisplayItem(item)) }
-    var startedAtMillis by remember(identity) {
-        mutableStateOf(if (item.status == ToolEventStatus.Started) System.currentTimeMillis() else 0L)
-    }
-    var hasSeenStartedState by remember(identity) { mutableStateOf(item.status == ToolEventStatus.Started) }
-    LaunchedEffect(item) {
-        if (item.status == ToolEventStatus.Started) {
-            hasSeenStartedState = true
-            startedAtMillis = System.currentTimeMillis()
-            displayItem = item
-        } else if (!hasSeenStartedState) {
-            displayItem = item
-        } else {
-            displayItem = item
-        }
-    }
-    return displayItem
-}
 
 /**
- * 快速完成的非终端工具首次进入组合时，先构造运行态以保证图标动效可见。
+ * 直接使用真实状态，避免重新展开时闪回执行中。
  */
 internal fun initialTimelineToolDisplayItem(item: ToolEventItem): ToolEventItem = item
-
-/** 只有真实完成或失败的非终端工具需要补足此前未观测到的运行态。 */
-@Suppress("UNUSED_PARAMETER")
-internal fun shouldSynthesizeRunningToolDisplay(item: ToolEventItem): Boolean =
-    false
 
 /** 渲染树状工具组中的紧凑工具行，不再包裹整行卡片。 */
 @Composable
@@ -119,18 +90,6 @@ internal fun TimelineToolTextRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .onPointerEvent(PointerEventType.Enter) { hovered = true }
-                .onPointerEvent(PointerEventType.Exit) {
-                    hovered = false
-                }
-            .clickable(
-                enabled = hasDetails && !preview,
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-            ) {
-                userSetExpansion = true
-                expanded = !expanded
-            }
                 .padding(horizontal = 4.dp, vertical = TOOL_EVENT_ROW_VERTICAL_PADDING_DP.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -148,7 +107,17 @@ internal fun TimelineToolTextRow(
                 text = timelineToolRowHeadline(item),
                 modifier = Modifier
                     .padding(start = 6.dp)
-                    .weight(1f, fill = false),
+                    .weight(1f, fill = false)
+                    .onPointerEvent(PointerEventType.Enter) { hovered = hasDetails && !preview }
+                    .onPointerEvent(PointerEventType.Exit) { hovered = false }
+                    .clickable(
+                        enabled = hasDetails && !preview,
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) {
+                        userSetExpansion = true
+                        expanded = !expanded
+                    },
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 style = JewelTheme.defaultTextStyle.copy(
@@ -209,7 +178,7 @@ internal fun TimelineToolTextRow(
                 error?.let { errorText ->
                     ToolEventOutputPane(
                         text = errorText,
-                        backgroundColor = Color(0xFF2A1518),
+                        backgroundColor = AppDanger.copy(alpha = 0.10f),
                         textColor = AppDanger,
                     )
                 }

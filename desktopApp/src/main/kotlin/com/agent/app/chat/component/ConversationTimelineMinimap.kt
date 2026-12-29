@@ -1,20 +1,16 @@
-@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@file:OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 
 package com.agent.app.chat.component
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.hoverable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -33,7 +29,12 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.rememberUpdatedState
+import com.agent.app.design.AppAccent
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -64,10 +65,10 @@ internal fun ConversationTimelineMinimap(
     modifier: Modifier = Modifier,
 ) {
     if (turns.size < 2) return
-    var hoveredIndex by remember(turns) { mutableStateOf<Int?>(null) }
+    var hoveredIndex by remember(turns.size, turns.first().anchorId) { mutableStateOf<Int?>(null) }
     var hasFocus by remember { mutableStateOf(false) }
     var keyboardNavigationActive by remember { mutableStateOf(false) }
-    var keyboardIndex by remember(turns) { mutableIntStateOf(activeIndex.coerceIn(turns.indices)) }
+    var keyboardIndex by remember(turns.size, turns.first().anchorId) { mutableIntStateOf(activeIndex.coerceIn(turns.indices)) }
     LaunchedEffect(activeIndex, hasFocus, keyboardNavigationActive) {
         if (!hasFocus || !keyboardNavigationActive) keyboardIndex = activeIndex.coerceIn(turns.indices)
     }
@@ -105,20 +106,24 @@ internal fun ConversationTimelineMinimap(
         val startY = ((maxHeight - tickHitHeight - travel) / 2).coerceAtLeast(0.dp)
         val keyboardPreviewIndex = keyboardIndex.takeIf { hasFocus && keyboardNavigationActive }
         val emphasisIndex = hoveredIndex ?: keyboardPreviewIndex
+        val density = LocalDensity.current
+        val center = with(density) { (startY + tickHitHeight / 2).toPx() }
+        val travelPx = with(density) { travel.toPx() }
+        val navigate by rememberUpdatedState(onNavigate)
+        // 同一命中面处理所有刻度，避免长会话中数百个重叠的悬停监听器。
         Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .pointerInput(turns, startY, travel) {
+            Modifier.fillMaxSize()
+                .onPointerEvent(PointerEventType.Move) { event ->
+                    val y = event.changes.firstOrNull()?.position?.y ?: return@onPointerEvent
+                    keyboardNavigationActive = false
+                    hoveredIndex = timelineTurnIndexAtOffset(y - center, travelPx, turns.size)
+                }
+                .onPointerEvent(PointerEventType.Exit) { hoveredIndex = null }
+                .pointerInput(turns.size, center, travelPx) {
                     detectTapGestures { offset ->
                         keyboardNavigationActive = false
-                        onNavigate(
-                            timelineTurnIndexAtOffset(
-                                offsetY = offset.y - startY.toPx(),
-                                railHeight = travel.toPx(),
-                                turnCount = turns.size,
-                            ),
-                            false,
-                        )
+                        keyboardIndex = timelineTurnIndexAtOffset(offset.y - center, travelPx, turns.size)
+                        navigate(keyboardIndex, false)
                     }
                 },
         )
@@ -126,35 +131,16 @@ internal fun ConversationTimelineMinimap(
             turns.indices.forEach { index ->
                 val centerY = (startY + tickHitHeight / 2 + travel * index.toFloat() / turns.lastIndex).toPx()
                 drawLine(
-                    color = if (emphasisIndex != null && index == emphasisIndex) {
-                        AppText
-                    } else {
-                        AppMuted.copy(alpha = 0.62f)
+                    color = when (index) {
+                        emphasisIndex -> AppText
+                        activeIndex -> AppAccent
+                        else -> AppMuted.copy(alpha = 0.62f)
                     },
                     start = Offset(0f, centerY),
                     end = Offset(timelineTickWidthDp(index, emphasisIndex).dp.toPx(), centerY),
                     strokeWidth = 2.dp.toPx(),
                 )
             }
-        }
-        turns.forEachIndexed { index, _ ->
-            val y = startY + travel * index.toFloat() / turns.lastIndex.toFloat()
-            TimelineTickHitTarget(
-                modifier = Modifier.offset(y = y),
-                onHoverChange = { hovered ->
-                    if (hovered) {
-                        keyboardNavigationActive = false
-                        hoveredIndex = index
-                    } else if (hoveredIndex == index) {
-                        hoveredIndex = null
-                    }
-                },
-                onClick = {
-                    keyboardNavigationActive = false
-                    keyboardIndex = index
-                    onNavigate(index, false)
-                },
-            )
         }
         val previewIndex = hoveredIndex ?: keyboardPreviewIndex
         previewIndex?.let { index ->
@@ -165,25 +151,6 @@ internal fun ConversationTimelineMinimap(
             )
         }
     }
-}
-
-/** 为单个 2dp 刻度提供足够大的悬停与点击区域。 */
-@Composable
-private fun TimelineTickHitTarget(
-    onHoverChange: (Boolean) -> Unit,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val hovered by interactionSource.collectIsHoveredAsState()
-    LaunchedEffect(hovered) { onHoverChange(hovered) }
-    Box(
-        modifier = modifier
-            .width(32.dp)
-            .height(14.dp)
-            .hoverable(interactionSource)
-            .pointerInput(onClick) { detectTapGestures { onClick() } },
-    )
 }
 
 /** 在刻度右侧展示当前用户输入和本轮最后一条助手正文。 */

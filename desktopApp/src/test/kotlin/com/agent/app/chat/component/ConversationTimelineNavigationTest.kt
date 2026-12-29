@@ -16,6 +16,21 @@ import kotlin.test.assertTrue
 
 /** 覆盖时间线轮次投影、活动刻度和滚动定位的纯展示规则。 */
 class ConversationTimelineNavigationTest {
+    /** 旧自定义条目也以用户卡渲染，不能借用下一轮的正文与回退入口。 */
+    @Test
+    fun customEntryPreservesSubsequentTurnIdentity() {
+        val custom = ConversationEntry.Custom("custom", null, 1L, "notice", "自定义内容")
+        val user = message("user", custom.id, ChatRole.User, "真实问题", 2L)
+        val conversation = ChatConversationUiState(
+            id = "chat", title = "测试", workspacePath = "", treeFormatVersion = 1,
+            entries = listOf(custom, user), activeEntryId = user.id,
+        ).withEntryProjection()
+        val turns = buildTimelineTurnPresentations(conversation)
+        assertEquals(listOf("自定义内容", "真实问题"), turns.map { it.userText })
+        assertEquals(listOf(null, "user"), turns.map { it.sourceUserEntryId })
+        assertEquals(2L, turns.last().createdAt)
+    }
+
     /** 导航临时展开仅在目标有效时生效，离开后恢复默认折叠。 */
     @Test
     fun `navigation expansion follows target lifetime`() {

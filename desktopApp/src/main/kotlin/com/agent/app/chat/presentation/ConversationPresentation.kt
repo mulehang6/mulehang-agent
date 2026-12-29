@@ -165,18 +165,18 @@ internal fun buildChatMessageText(item: ChatMessageItem): String = item.message.
  * 返回思考块标题；完成后以耗时替换流式中的 Thinking 文案。
  */
 internal fun buildReasoningHeadline(item: ReasoningItem): String {
-    if (item.isStreaming) return "Thinking..."
+    if (item.isStreaming) return "正在思考…"
     return buildReasoningDurationLabel(item.durationMillis ?: 0L)
 }
 
 /**
- * 将已完成思考的耗时格式化为英文秒或毫秒文案。
+ * 将已完成思考的耗时格式化为秒或毫秒文案。
  */
 internal fun buildReasoningDurationLabel(durationMillis: Long): String {
     val normalizedDuration = durationMillis.coerceAtLeast(0L)
     return if (normalizedDuration < 1_000L) {
-        "Thought for ${normalizedDuration}ms"
+        "思考了 $normalizedDuration 毫秒"
     } else {
-        "Thought for ${normalizedDuration / 1_000L}s"
+        "思考了 ${normalizedDuration / 1_000L} 秒"
     }
 }

@@ -3,11 +3,13 @@
 package com.agent.app.chat.component
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
 import com.agent.app.chat.presentation.buildToolEventInlineInput
 import com.agent.app.chat.presentation.isTerminalToolEvent
 import com.agent.app.design.*
 import com.agent.shared.chat.model.ConversationItem
+import com.agent.shared.chat.model.ChatMessageItem
 import com.agent.shared.chat.model.ReasoningItem
 import com.agent.shared.chat.model.ToolEventItem
 import com.agent.shared.chat.model.ToolEventStatus
@@ -155,10 +157,10 @@ internal const val DETAIL_ISLANDS_GAP_DP = 12
 internal const val DETAIL_ISLANDS_OUTER_PADDING_DP = 16
 
 /** 工具组标题的字号，略高于工具行以便快速扫读当前动作。 */
-internal const val TOOL_GROUP_TITLE_FONT_SIZE_SP = 16
+internal const val TOOL_GROUP_TITLE_FONT_SIZE_SP = 13
 
 /** 工具行的字号，确保工具名称和参数在主时间线中清晰可读。 */
-internal const val TOOL_ROW_FONT_SIZE_SP = 15
+internal const val TOOL_ROW_FONT_SIZE_SP = 13
 
 /** 工具组内容展开采用更舒展的时长，便于扫读连续工具调用。 */
 internal const val TOOL_GROUP_EXPAND_DURATION_MILLIS = 160
@@ -179,19 +181,19 @@ internal const val TOOL_GROUP_AUTO_COLLAPSE_DELAY_MILLIS = 320L
 internal val TOOL_EVENT_OUTPUT_MAX_HEIGHT = 320.dp
 
 /** 普通详情岛屿共享同一表面色，通过层级与间距而非色差组织输入和输出。 */
-internal val DetailIslandBackground = Color(0xFF202125)
+internal val DetailIslandBackground: Color get() = if (AppWorkspaceBackground.luminance() > 0.5f) Color.White else Color(0xFF202125)
 
 /** 外层岛屿使用独立的较亮深色表面，清楚包裹同色的内层内容岛。 */
-internal val DetailIslandsOuterBackground = Color(0xFF27292E)
+internal val DetailIslandsOuterBackground: Color get() = if (AppWorkspaceBackground.luminance() > 0.5f) ComposerBackground else Color(0xFF27292E)
 
 /** 工具输入岛屿沿用统一详情表面色。 */
-internal val ToolEventInputPaneBackground = DetailIslandBackground
+internal val ToolEventInputPaneBackground: Color get() = DetailIslandBackground
 
 /** 工具输出岛屿沿用统一详情表面色。 */
-internal val ToolEventOutputPaneBackground = DetailIslandBackground
+internal val ToolEventOutputPaneBackground: Color get() = DetailIslandBackground
 
 /** 思考块标题的字号，保持内容块层级清晰。 */
-internal const val REASONING_HEADLINE_FONT_SIZE_SP = 16
+internal const val REASONING_HEADLINE_FONT_SIZE_SP = 13
 
 /** 思考块正文的字号，避免长文本显得过小。 */
 internal const val REASONING_BODY_FONT_SIZE_SP = 15
@@ -298,12 +300,12 @@ internal fun toolGroupSummaries(items: List<ToolEventItem>): List<String> =
 private fun toolGroupSummary(item: ToolEventItem): String {
     val toolName = item.toolName.lowercase()
     return when {
-        isTerminalToolEvent(item) -> "Ran commands"
-        toolName.contains("edit") || toolName.contains("patch") || toolName.contains("write") -> "Edited files"
+        isTerminalToolEvent(item) -> "运行命令"
+        toolName.contains("edit") || toolName.contains("patch") || toolName.contains("write") -> "编辑文件"
         toolName.contains("list") || toolName.contains("directory") || toolName.contains("grep") ||
-            toolName.contains("search") || toolName.contains("find") || toolName.contains("glob") -> "Searched files"
-        toolName.contains("read") || toolName.contains("cat") -> "Read files"
-        else -> "Used tools"
+            toolName.contains("search") || toolName.contains("find") || toolName.contains("glob") -> "搜索文件"
+        toolName.contains("read") || toolName.contains("cat") -> "读取文件"
+        else -> "调用工具"
     }
 }
 
@@ -323,7 +325,18 @@ internal fun shouldAutoCollapseStandaloneTerminalTool(item: ToolEventItem): Bool
 internal fun timelineDisplayItemSpacing(
     previous: TimelineDisplayItem,
     current: TimelineDisplayItem,
-): Int = if (previous.isToolInvocation() && current.isToolInvocation()) 4 else 10
+): Int = when {
+    current.isUserMessage() -> 28
+    previous.isUserMessage() -> 16
+    previous.isToolInvocation() && current.isToolInvocation() -> 4
+    current is TimelineDisplayItem.Content && current.item is ChatMessageItem -> 16
+    else -> 10
+}
+
+/** 用户消息开启新轮次，内部工具和回复使用较紧的间距。 */
+internal fun TimelineDisplayItem.isUserMessage(): Boolean =
+    this is TimelineDisplayItem.Content && item is ChatMessageItem &&
+        item.message.role == com.agent.shared.chat.model.ChatRole.User
 
 /**
  * 判断展示段是否代表工具调用；状态文本是独立的时间线内容，而非工具行。

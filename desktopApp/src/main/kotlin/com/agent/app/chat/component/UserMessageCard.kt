@@ -14,7 +14,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -22,8 +23,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.ui.unit.sp
+import com.agent.app.design.AppLine
+import com.agent.app.design.ComposerBackground
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -34,7 +36,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInWindow
@@ -43,7 +44,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.agent.app.design.AppMuted
 import com.agent.app.design.AppText
-import com.agent.app.design.AppUserCardBackground
 import com.agent.app.design.JewelSurface
 import com.agent.app.design.JewelSurfaceRole
 import java.awt.Toolkit
@@ -69,7 +69,7 @@ private enum class CopyFeedback {
 }
 
 /**
- * 单条用户消息卡片，并为 Pi 式消息操作预留固定高度，避免悬停时推动后续内容。
+ * 用户消息岛屿将操作收进标题行，鼠标经过时不改变布局。
  */
 @Composable
 internal fun UserMessageCard(
@@ -99,55 +99,52 @@ internal fun UserMessageCard(
         )
         onEntryMotionFinished(motionId)
     }
-    val visuals = messageEntryVisuals(progress.value, travelDistancePx)
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .hoverable(hoverSource)
+    JewelSurface(
+        role = JewelSurfaceRole.PANEL,
+        radius = 10.dp,
+        solidColor = ComposerBackground,
+        borderColor = AppLine.copy(alpha = 0.65f),
+        modifier = Modifier.fillMaxWidth().hoverable(hoverSource)
             .onGloballyPositioned { coordinates ->
-                // 默认 boundsInWindow 会裁剪离屏内容，多个消息会因此得到相同的视口边缘坐标。
                 val bounds = coordinates.boundsInWindow(clipBounds = false)
                 onPositioned(turn.anchorId, bounds.top, bounds.bottom)
+            }
+            .graphicsLayer {
+                val visuals = messageEntryVisuals(progress.value, travelDistancePx)
+                alpha = visuals.alpha
+                scaleX = visuals.scale
+                scaleY = visuals.scale
+                translationY = visuals.translationY
+                transformOrigin = TransformOrigin.Center
             },
-        horizontalAlignment = Alignment.End,
     ) {
-        BoxWithConstraints(
-            modifier = Modifier.fillMaxWidth(),
-            contentAlignment = Alignment.TopEnd,
-        ) {
-            JewelSurface(
-                role = JewelSurfaceRole.PANEL,
-                radius = 8.dp,
-                solidColor = AppUserCardBackground,
-                borderColor = Color.Transparent,
-                modifier = Modifier
-                    .widthIn(max = maxWidth * 0.8f)
-                    .wrapContentWidth()
-                    .graphicsLayer {
-                        alpha = visuals.alpha
-                        scaleX = visuals.scale
-                        scaleY = visuals.scale
-                        translationY = visuals.translationY
-                        transformOrigin = TransformOrigin(pivotFractionX = 1f, pivotFractionY = 1f)
-                    },
+        Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 14.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
+                UserRoleHeader(turn.createdAt)
+                Spacer(Modifier.weight(1f))
+                UserMessageActionRow(
+                    turn = turn,
+                    pointerVisible = hovered,
+                    operationInProgress = operationInProgress,
+                    onFocusWithinChange = { actionsHaveFocus = it },
+                    keyboardVisible = actionsHaveFocus,
+                    onEditFromHere = onEditFromHere,
+                    onNewSession = onNewSession,
+                    onRollback = onRollback,
+                )
+            }
+            SelectionContainer {
                 Text(
                     text = turn.userText,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                    style = JewelTheme.defaultTextStyle.copy(color = AppText),
+                    modifier = Modifier.padding(top = 4.dp),
+                    style = JewelTheme.defaultTextStyle.copy(color = AppText, fontSize = 14.sp, lineHeight = 22.sp),
                 )
             }
         }
-        UserMessageActionRow(
-            turn = turn,
-            pointerVisible = hovered,
-            operationInProgress = operationInProgress,
-            onFocusWithinChange = { actionsHaveFocus = it },
-            keyboardVisible = actionsHaveFocus,
-            onEditFromHere = onEditFromHere,
-            onNewSession = onNewSession,
-            onRollback = onRollback,
-        )
     }
 }
 
@@ -167,12 +164,12 @@ private fun UserMessageActionRow(
     var copyFeedbackNonce by remember(turn.anchorId) { mutableIntStateOf(0) }
     var rollbackMenuExpanded by remember(turn.anchorId) { mutableStateOf(false) }
     val animatedPointerAlpha by animateFloatAsState(
-        targetValue = if (pointerVisible || operationInProgress) 1f else 0f,
+        targetValue = if (pointerVisible || rollbackMenuExpanded || operationInProgress) 1f else 0f,
         animationSpec = tween(durationMillis = 120),
         label = "user-message-actions-alpha",
     )
     val alpha = if (keyboardVisible) 1f else animatedPointerAlpha
-    val actionsVisible = pointerVisible || keyboardVisible || operationInProgress
+    val actionsVisible = pointerVisible || keyboardVisible || rollbackMenuExpanded || operationInProgress
     LaunchedEffect(copyFeedback, copyFeedbackNonce) {
         if (copyFeedback != CopyFeedback.IDLE) {
             delay(1_400.milliseconds)
@@ -253,17 +250,13 @@ private fun MessageActionButton(
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
-    ActionButton(
-        onClick = onClick,
-        enabled = enabled,
-        contentPadding = PaddingValues(horizontal = 4.dp),
-    ) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically,
+    Tooltip(tooltip = { Text(label) }) {
+        ActionButton(
+            onClick = onClick,
+            enabled = enabled,
+            contentPadding = PaddingValues(horizontal = 4.dp),
         ) {
-            Icon(icon, label, modifier = Modifier.size(13.dp), tint = AppMuted)
-            Text(label, style = JewelTheme.defaultTextStyle.copy(color = AppMuted))
+            Icon(icon, label, modifier = Modifier.size(15.dp), tint = AppMuted)
         }
     }
 }

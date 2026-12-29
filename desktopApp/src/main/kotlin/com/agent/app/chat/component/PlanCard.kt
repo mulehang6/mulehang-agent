@@ -75,6 +75,7 @@ private data class UpdatePlanStepPayload(
 internal fun extractPlanCard(items: List<ConversationItem>): PlanCardUiState? {
     val payload = items
         .asReversed()
+        .asSequence()
         .filterIsInstance<ToolEventItem>()
         .filter { it.toolName == "update_plan" && !it.preview.isNullOrBlank() }
         .firstNotNullOfOrNull { it.preview?.let(::parseUpdatePlanPayload) }

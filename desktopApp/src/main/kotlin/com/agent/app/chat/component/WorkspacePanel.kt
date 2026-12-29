@@ -33,7 +33,6 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
-import com.agent.app.chat.presentation.itemContentSize
 import com.agent.app.chat.presentation.shouldForceScrollToLatestAfterSubmit
 import com.agent.app.chat.state.BranchNavigationSummary
 import com.agent.app.chat.state.ChatWindowState
@@ -105,18 +104,11 @@ internal fun WorkspacePanel(
     var nextMessageEntryId by remember(conversationId) { mutableStateOf(0L) }
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
-    val totalContentSize = activeConversation?.items?.sumOf(::itemContentSize) ?: 0
-    val timelineTurns = remember(
-        activeConversation?.treeFormatVersion,
-        activeConversation?.entries,
-        activeConversation?.activeEntryId,
-        activeConversation?.items,
-    ) {
-        activeConversation?.let(::buildTimelineTurnPresentations).orEmpty()
-    }
-    LaunchedEffect(timelineTurns.map(TimelineTurnPresentation::anchorId)) {
-        val activeIds = timelineTurns.mapTo(mutableSetOf(), TimelineTurnPresentation::anchorId)
-        timelineTurnBounds.keys.toList().filterNot(activeIds::contains).forEach(timelineTurnBounds::remove)
+    val timeline = activeConversation?.let { rememberTimelineProjection(it) }
+    val timelineTurns = timeline?.turns.orEmpty()
+    val totalContentSize = timeline?.contentSize ?: 0
+    LaunchedEffect(timeline?.anchors) {
+        timelineTurnBounds.keys.retainAll(timeline?.anchors.orEmpty())
     }
     LaunchedEffect(scrollState) {
         snapshotFlow {
@@ -181,7 +173,8 @@ internal fun WorkspacePanel(
 
     val onSendDraft: () -> Unit = {
         val draft = state.ui.draft
-        if (shouldForceScrollToLatestAfterSubmit(draft)) {
+        state.sendDraft()
+        if (state.ui.draft.isEmpty() && shouldForceScrollToLatestAfterSubmit(draft)) {
             isFollowingLatest.value = true
             submittedMessageScrollRequest.value += 1
             // 没有活动会话时草稿不会成为时间线消息，记录进入动效只会让后续同文本消息误动画。
@@ -193,7 +186,6 @@ internal fun WorkspacePanel(
                 )
             }
         }
-        state.sendDraft()
     }
 
     val onMessageEntryFinished: (Long) -> Unit = { finishedId ->
@@ -259,7 +251,7 @@ internal fun WorkspacePanel(
             } else {
                 messageActionError = null
                 isFollowingLatest.value = false
-                timelineEntryBounds.remove(anchorId)
+                if (navigationExpandedEntryId != anchorId) timelineEntryBounds.remove(anchorId)
                 navigationExpandedEntryId = anchorId
                 pendingTreeEntryId = anchorId
             }
@@ -363,6 +355,7 @@ internal fun WorkspacePanel(
                                             } else {
                                                 ConversationTimeline(
                                                     conversation = activeConversation,
+                                                    timeline = requireNotNull(timeline),
                                                     pendingMessageEntry = messageEntry,
                                                     onMessageEntryFinished = onMessageEntryFinished,
                                                     operationEntryId = messageOperationEntryId,

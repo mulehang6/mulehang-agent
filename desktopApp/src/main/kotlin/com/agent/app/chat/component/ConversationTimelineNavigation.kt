@@ -18,6 +18,7 @@ internal data class TimelineTurnPresentation(
     val sourceUserEntryId: String?,
     val userText: String,
     val assistantText: String?,
+    val createdAt: Long? = null,
 )
 
 /** 一个用户消息锚点在窗口坐标中的垂直范围。 */
@@ -53,6 +54,7 @@ internal fun buildTimelineTurnPresentations(
                     anchorId = entry.id,
                     sourceUserEntryId = entry.id,
                     userText = entry.message.content,
+                    createdAt = entry.createdAt,
                     assistantText = null,
                 )
 
@@ -60,6 +62,14 @@ internal fun buildTimelineTurnPresentations(
                 ChatRole.System -> Unit
             }
 
+            // Custom 在共享投影中也占一个用户位置，但没有可编辑的用户回退点。
+            is ConversationEntry.Custom -> turns += TimelineTurnPresentation(
+                anchorId = entry.id,
+                sourceUserEntryId = null,
+                userText = entry.text,
+                assistantText = null,
+                createdAt = entry.createdAt,
+            )
             else -> Unit
         }
     }

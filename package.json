@@ -15,7 +15,7 @@
     "test": "node --test \"packages/*/test/*.test.ts\" \"apps/desktop/test/*.test.ts\"",
     "test:cli": "node packages/pi-runtime/test/cli-smoke.mjs",
     "test:desktop": "node scripts/desktop-smoke.cjs",
-    "desktop": "electron .",
+    "desktop": "pnpm run build && electron .",
     "package:win": "pnpm run stage && electron-builder --config electron-builder.yml --win nsis --x64 --publish never",
     "stage": "pnpm build && node scripts/stage.mjs && pnpm --dir dist/production-pi --filter @mulehang/pi-runtime install --offline --prod --ignore-scripts --frozen-lockfile && node scripts/notices.mjs",
     "package:linux": "pnpm run stage && electron-builder --config electron-builder.yml --linux tar.gz --x64 --publish never",

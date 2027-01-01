@@ -27,7 +27,9 @@ pnpm build
 pnpm test:cli
 ```
 
-`pnpm desktop` 打开开发版。在目标平台运行 `pnpm package:win`、`pnpm package:win:zip` 或 `pnpm package:linux`。首次打包会下载 Electron 和打包工具，产物在 `release/`。打包检查将运行时复制到仓库外，用 CLI 写入临时会话并核对 worker 读取的记录。
+安装依赖后，在仓库根目录运行 `pnpm desktop`，也可以使用 IntelliJ IDEA 的 `desktop` 运行配置。该命令会先检查类型并生成主进程、预加载脚本、界面和 Pi worker，再打开开发版。若 Windows PowerShell 阻止运行 `pnpm.ps1`，可使用 `pnpm.cmd desktop`。
+
+在目标平台运行 `pnpm package:win`、`pnpm package:win:zip` 或 `pnpm package:linux`。首次打包会下载 Electron 和打包工具，产物在 `release/`。打包检查将运行时复制到仓库外，用 CLI 写入临时会话并核对 worker 读取的记录。
 
 `node scripts/desktop-smoke.cjs <可执行文件路径>` 会短时启动应用，使用临时 HOME、本地测试模型接口和 Git 目录验证常用操作。仅在允许启动桌面应用的环境中运行。CI 中的安装和卸载演练只在可抛弃的 Windows 托管运行器上执行。实测范围和回退步骤见[验收记录](docs/plans/2027-01-01-pi-desktop-rewrite.md)。
 

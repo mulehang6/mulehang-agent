@@ -1,8 +1,8 @@
 # mulehang-agent
 
-Windows 优先的桌面 Agent 工作台。重构分支保留旧 Kotlin 工程，新的 Electron + React + TypeScript 应用只接入 Pi。
+Mulehang 是基于 Electron、React 和 TypeScript 的 Pi 桌面工作台。此分支只需 Node.js、pnpm 和 Git 即可构建应用。
 
-## Pi 桌面重构
+## Pi 桌面工作台
 
 [完整重构计划与验收清单](docs/plans/2027-01-01-pi-desktop-rewrite.md) · [产品决策](docs/plans/2026-12-31-pi-desktop-workbench.md) · [进程与协议](docs/plans/2027-01-01-pi-desktop-architecture.md)
 
@@ -31,41 +31,13 @@ pnpm test:cli
 
 `node scripts/desktop-smoke.cjs <可执行文件路径>` 会短时启动应用，使用临时 HOME、本地测试模型接口和 Git 目录验证常用操作。仅在允许启动桌面应用的环境中运行。CI 中的安装和卸载演练只在可抛弃的 Windows 托管运行器上执行。实测范围和回退步骤见[验收记录](docs/plans/2027-01-01-pi-desktop-rewrite.md)。
 
-## 旧版 Kotlin 工程
+## 旧版归档
 
-旧版生产入口基于 Kotlin Multiplatform、Compose Multiplatform Desktop 与 JetBrains Koog 1.0.0，包含两个模块。
+旧版 KMP 源码、构建脚本和开发文档保存在 [backup/KMP](https://github.com/mulehang6/mulehang-agent/tree/backup/KMP)（快照 `e57121b`）。需要复现旧版时，可以在仓库根目录执行以下命令，在独立工作目录检出快照。
 
-1. `shared/`：按 `agent`、`chat`、`session`、`settings`、`tool` 功能域组织跨平台契约与 JVM 实现
-2. `desktopApp/`：按 `bootstrap`、`chat`、`tool`、`design`、`platform` 功能域组织 Desktop UI 与窗口生命周期
-
-### 旧版文档入口
-
-1. `docs/superpowers/specs/2026-07-15-project-package-structure-refactor-design.md`
-2. `docs/superpowers/plans/2026-07-15-project-package-structure-refactor-implementation-plan.md`
-3. `docs/superpowers/specs/2026-05-26-kmp-desktop-reset-design.md`
-4. `docs/superpowers/plans/2026-05-26-kmp-desktop-reset-implementation-plan.md`
-
-### 旧版本地配置
-
-配置采用双层 JSON：
-
-1. AI配置：`~/.mulehang/settings.json`
-2. 示例文件：`./.mulehang/settings.json.example`
-
-优先级固定为：`环境变量 > 项目级配置 > 用户级配置 > 默认值`
-
-自定义 OpenAI-compatible 模型不会按模型名推断思考能力。需要时，在对应 `models[]` 项中声明 `reasoningEfforts`（可选值为 `none`、`low`、`medium`、`high`、`xhigh`、`max`）和可选的 `defaultReasoningEffort`；后者必须出现在前者列表中。值会按 `providerType` 原样编码到相应请求字段，因此仅声明目标服务实际支持的档位。省略 `reasoningEfforts` 表示不声明能力，空数组表示明确关闭思考等级。
-
-### 旧版环境要求
-
-使用 JetBrains Runtime 25（JDK 25）、Gradle Wrapper、Kotlin 2.3.20、Compose Multiplatform 1.11.0 与 Jewel `0.39.1-262.9437.29`。Gradle JVM 与运行时都必须指向 JBR 25；当前只聚焦 Windows Desktop，不启动开发服务器。
-
-本地 JCEF 路径写在根目录未提交的 `.env` 中：以 `.env.example` 为模板，将 `JCEF_HOME` 指向带 JCEF 的 JBR 25。构建会自动读取该值；`-PjcefHome` 与系统 `JCEF_HOME` 可覆盖它，CI 不依赖本地 `.env`。
-
-### 旧版构建与测试
-
-```powershell
-.\gradlew.bat :shared:jvmTest :desktopApp:test
-.\gradlew.bat :desktopApp:compileKotlin
-.\gradlew.bat :desktopApp:packageDistributionForCurrentOS
+```sh
+git fetch origin refs/heads/backup/KMP
+git worktree add --detach ../worktrees/mulehang-kmp FETCH_HEAD
 ```
+
+请按快照内的 README 构建旧版。Git 快照只包含项目文件，个人配置和会话需单独备份。

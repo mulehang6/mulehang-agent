@@ -1,35 +1,13 @@
-# Third-Party Notices
+# Third-party notices
 
-## liquid-glass
+The desktop build uses [scripts/notices.mjs](scripts/notices.mjs) to collect
+package names, versions, license identifiers and available license texts from
+the staged production dependencies. Run `pnpm run stage` to generate
+`dist/production-pi/THIRD-PARTY-NOTICES.txt`.
 
-The independent Liquid Glass renderer in `desktopApp` adapts optical equations,
-parameter names, and visual reference values from the `liquid-glass` project.
+The packaged application includes this file under
+`resources/runtime/THIRD-PARTY-NOTICES.txt`. Electron and Chromium license
+files are distributed alongside the application executable.
 
-Copyright (c) 2026 Sam Asante
-
-Licensed under the MIT License:
-
-Permission is hereby granted, free of charge, to any person obtaining a copy of
-this software and associated documentation files (the "Software"), to deal in
-the Software without restriction, including without limitation the rights to
-use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies
-of the Software, and to permit persons to whom the Software is furnished to do
-so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
-## Mermaid
-
-The offline Markdown diagram preview bundles Mermaid 11.15.0 from the
-`org.webjars.npm:mermaid` WebJar. Mermaid is licensed under the MIT License.
-The full license is included in the packaged application at
-`diagram/mermaid/LICENSE-mermaid.txt`.
+Notices for the previous desktop application remain with its
+[archived source](https://github.com/mulehang6/mulehang-agent/blob/backup/KMP/THIRD_PARTY_NOTICES.md).

@@ -1,0 +1,70 @@
+name: Pi Desktop preview
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/pi-desktop.yml"
+      - "apps/desktop/**"
+      - "packages/**"
+      - "scripts/**"
+      - "package.json"
+      - "pnpm-*.yaml"
+      - "tsconfig.json"
+      - "electron-builder.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: win
+          - os: ubuntu-latest
+            target: linux
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: pnpm/action-setup@v4
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+      - run: pnpm run package:${{ matrix.target }}
+      - name: Exercise Linux archive
+        if: runner.os == 'Linux'
+        env:
+          MULEHANG_TEST_CONTAINER: '1'
+          MULEHANG_TEST_SCALE: '1'
+        run: |
+          mkdir -p "$RUNNER_TEMP/desktop"
+          tar -xzf release/*.tar.gz -C "$RUNNER_TEMP/desktop"
+          exe=$(find "$RUNNER_TEMP/desktop" -name mulehang-pi -type f -print -quit)
+          test -n "$exe"
+          timeout 150 node scripts/desktop-smoke.cjs "$exe"
+      - name: Install, run, reinstall and remove Windows build
+        if: runner.os == 'Windows'
+        run: ./scripts/check-windows.ps1
+      - name: Compute package checksums
+        shell: pwsh
+        run: |
+          Get-ChildItem release -File | Where-Object Name -Match '\.(exe|tar\.gz)$' |
+            Get-FileHash -Algorithm SHA256 |
+            ForEach-Object { "$($_.Hash)  $(Split-Path $_.Path -Leaf)" } |
+            Set-Content release/SHA256SUMS -Encoding ascii
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mulehang-pi-${{ matrix.target }}-x64-unsigned
+          path: |
+            release/*.exe
+            release/*.tar.gz
+            release/SHA256SUMS
+          if-no-files-found: error

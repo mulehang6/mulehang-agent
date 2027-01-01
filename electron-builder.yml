@@ -1,0 +1,37 @@
+appId: dev.mulehang.pi.desktop
+productName: Mulehang Pi
+directories:
+  output: release
+files:
+  - apps/desktop/dist/**
+  - '!node_modules/**'
+extraResources:
+  - from: dist/production-pi
+    to: runtime
+    filter:
+      - packages/pi-runtime/dist/worker.mjs
+      - package.json
+      - THIRD-PARTY-NOTICES.txt
+  - from: dist/production-pi/node_modules
+    to: runtime/node_modules
+    filter:
+      - "**/*"
+      - "!.bin/**"
+      - "!.pnpm/**"
+      # Already bundled in the renderer. Keep the Pi dependencies in the runtime tree.
+      - "!lucide-react/**"
+      - "!@xterm/**"
+afterPack: scripts/check-package.mjs
+npmRebuild: false
+win:
+  signAndEditExecutable: false
+nsis:
+  oneClick: false
+  useZip: true
+  differentialPackage: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+linux:
+  category: Development
+  executableName: mulehang-pi
+  target: tar.gz

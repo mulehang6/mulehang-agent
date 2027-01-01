@@ -1,0 +1,263 @@
+.timelineWrap {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+}
+.timeline {
+  height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.chatInner {
+  min-height: 100%;
+  padding-block: 27px 16px;
+}
+article + article {
+  margin-top: 19px;
+}
+.prompt {
+  align-items: flex-end;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 10px;
+}
+.bubble {
+  max-width: 82%;
+  border-radius: 15px;
+  padding: 10px 15px;
+  font-size: 14px;
+  line-height: 1.65;
+  background: #ffffff12;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.messageActions {
+  display: flex;
+  gap: 2px;
+  align-items: center;
+  color: var(--muted);
+  height: 26px;
+}
+.response > .messageActions {
+  margin: 6px 0 0 -5px;
+}
+.messageActions small {
+  margin-left: 4px;
+}
+.messageActions .icon {
+  padding: 5px;
+  color: var(--muted);
+}
+.response {
+  font-size: 14px;
+  line-height: 1.75;
+}
+.reply {
+  color: #dedfe5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.reply p + p {
+  margin-top: 11px;
+}
+.reply strong {
+  color: #f0f1f4;
+  font-weight: 600;
+}
+.reply code {
+  font: 13px var(--mono);
+  padding: 2px 4px;
+  border-radius: 4px;
+  color: #dedee7;
+  background: #ffffff10;
+}
+.reply[data-streaming] p:last-child::after,
+.liveDot {
+  display: inline-block;
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--sub);
+  margin: 0 3px 1px;
+}
+.workLog,
+.verdict.toolDecision {
+  padding: 0 0 8px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid #ffffff0e;
+}
+.workTitle,
+.verdict > button,
+.working,
+.stopped {
+  min-height: 24px;
+  font-size: 13px;
+  color: var(--sub);
+  gap: 4px;
+}
+.workTitle,
+.verdict > button,
+.activityTitle {
+  border-radius: 2px;
+  transition: none;
+}
+.verdict > button {
+  gap: 6px;
+}
+.verdict strong {
+  font-weight: 400;
+}
+.verdict.toolDecision button svg:last-child {
+  color: var(--muted);
+}
+.toolDecision.pending,
+.response > .approval {
+  margin-top: 0;
+}
+.response > .approval > div:not(.toolCard) {
+  flex-wrap: wrap;
+}
+.workSteps {
+  margin: 7px 0 3px;
+  font-size: 13px;
+  color: var(--sub);
+}
+.workSteps p {
+  margin-bottom: 6px;
+}
+.activityRow {
+  min-height: 28px;
+  gap: 8px;
+  color: var(--muted);
+}
+.activityTitle {
+  color: var(--sub);
+  font-size: 13px;
+  min-width: 0;
+  gap: 6px;
+}
+.activityTitle span {
+  color: inherit;
+  font: 12px var(--mono);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.activityRow .arr {
+  margin-left: -5px;
+}
+.summary {
+  margin-top: 18px;
+  background: #ffffff06;
+  border-radius: 9px;
+  padding: 5px;
+}
+.sumhead {
+  justify-content: space-between;
+  gap: 0;
+}
+.sumhead button,
+.sumrow {
+  height: 30px;
+  color: var(--body);
+  font-size: 12.5px;
+  padding: 0 8px;
+  gap: 7px;
+}
+.sumhead .inspect {
+  color: var(--sub);
+  gap: 5px;
+}
+.sumrow {
+  width: 100%;
+  justify-content: flex-start;
+  padding-left: 28px;
+}
+.sumrow small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.summary .stats {
+  font-size: 11.5px;
+}
+.icon.jumpLatest {
+  position: absolute;
+  left: 50%;
+  bottom: 7px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  padding: 8px;
+  background: #25262c;
+  color: var(--text);
+  border: 1px solid var(--border);
+  box-shadow: 0 2px 7px #0004;
+}
+@media (hover: hover) and (pointer: fine) {
+  .messageActions,
+  .activityRow .arr {
+    opacity: 0;
+  }
+  .messageActions {
+    pointer-events: none;
+  }
+  .messageActions:focus-within,
+  .prompt:hover .messageActions,
+  .response:hover > .messageActions {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .activityTitle:is(:hover, :focus-visible) + .arr {
+    opacity: 1;
+  }
+  .activityTitle:hover:not(:disabled),
+  .workTitle:hover:not(:disabled),
+  .verdict > button:hover:not(:disabled) {
+    background: none;
+    color: var(--text);
+  }
+  .icon.jumpLatest:hover:not(:disabled) {
+    background: #35363d;
+  }
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .activityRow .arr,
+  .workTitle svg,
+  .sumhead button:first-child > svg,
+  .verdict > button > svg:last-child {
+    transition: transform 150ms ease-out;
+  }
+  .activityTitle:focus-visible + .arr,
+  .workTitle:focus-visible svg,
+  .sumhead button:focus-visible > svg,
+  .verdict > button:focus-visible > svg {
+    transition: none;
+  }
+}
+@media (max-height: 780px) {
+  .chatInner {
+    padding-block: 18px 12px;
+  }
+  .prompt {
+    margin-bottom: 4px;
+  }
+  .summary {
+    margin-top: 14px;
+  }
+}
+@media (max-width: 520px) {
+  .sumhead button {
+    font-size: 12px;
+    gap: 4px;
+    padding: 0 5px;
+  }
+  .sumrow small {
+    display: none;
+  }
+  .bubble {
+    max-width: 92%;
+  }
+  .bubble,
+  .response {
+    font-size: 13px;
+  }
+}

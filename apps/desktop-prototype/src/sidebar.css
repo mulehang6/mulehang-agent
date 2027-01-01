@@ -1,0 +1,270 @@
+.sidebar {
+  user-select: none;
+  --inset: 8px;
+}
+.brand {
+  font-size: 15px;
+  font-weight: 620;
+  letter-spacing: -0.3px;
+  height: var(--head);
+  flex: none;
+  padding: 0 11px;
+  gap: 7px;
+}
+.brand .icon {
+  margin-right: 4px;
+  color: var(--body);
+}
+.navBtns {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  padding: 5px 9px 10px;
+}
+.openSearch {
+  justify-content: flex-start;
+  padding: 5px 8px;
+  flex: 1;
+  color: var(--body);
+  font-size: 14px;
+}
+.openSearch svg {
+  color: var(--sub);
+}
+.navBtns .grouped {
+  color: var(--accent);
+  background: #b3a7ff14;
+}
+.listing,
+.shelfRows {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 1px var(--inset) 6px;
+}
+.listing {
+  flex: 1;
+}
+.listing section + section {
+  margin-top: 12px;
+}
+.threadRow {
+  position: relative;
+  margin-bottom: 4px;
+  border-radius: 9px;
+}
+.threadRow.selected {
+  background: #ffffff14;
+}
+.threadRow.marked {
+  background: #548fff20;
+  box-shadow: inset 0 0 0 1px #648bff60;
+}
+.threadRow.above {
+  box-shadow: 0 -2px var(--accent);
+}
+.threadRow.below {
+  box-shadow: 0 2px var(--accent);
+}
+.thread {
+  width: 100%;
+  height: 78px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 20px 22px 18px;
+  align-content: center;
+  padding: 0 10px;
+  gap: 1px;
+  border-radius: inherit;
+  text-align: left;
+}
+.threadMeta,
+.threadFoot,
+.threadStatus > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.threadMeta,
+.threadFoot {
+  color: var(--sub);
+  font:
+    12px/18px Inter,
+    'Segoe UI',
+    sans-serif;
+  min-width: 0;
+}
+.projectBadge {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  font-size: 8px;
+  font-weight: 750;
+  border-radius: 4px;
+  letter-spacing: -0.3px;
+}
+.badge0 {
+  background: #a682fd24;
+  color: #b49afc;
+}
+.badge1 {
+  background: #18ccac20;
+  color: #42cbae;
+}
+.badge2 {
+  background: #f2844424;
+  color: #f6a471;
+}
+.projectName,
+.threadTitle {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.threadTitle {
+  font-size: 14px;
+  line-height: 22px;
+  color: #f0f0f4;
+}
+.threadStatus {
+  margin-left: auto;
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.threadStatus > span {
+  gap: 4px;
+}
+.threadStatus .done {
+  color: #44c99a;
+}
+.threadFoot,
+.threadStatus {
+  color: #999ca8;
+}
+.agentMark {
+  display: flex;
+  color: #a2a3ac;
+}
+.threadRow:not(.selected) .agentMark {
+  opacity: 0.56;
+}
+.threadRow:has(.threadActions :is(:focus-visible, [data-popup-open])) .threadMeta {
+  padding-right: 86px;
+}
+.threadActions {
+  position: absolute;
+  right: 5px;
+  top: 8px;
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+.threadActions button {
+  font-size: 12px;
+  height: 22px;
+  gap: 3px;
+  padding: 0 5px;
+  color: var(--sub);
+  touch-action: none;
+}
+.threadActions .settle:hover,
+.threadRow.marked .settle {
+  color: #83acff;
+  background: #497afd17;
+  box-shadow: inset 0 0 0 1px #588df954;
+}
+.threadRow:has(.threadActions :is(:focus-visible, [data-popup-open])) .threadActions,
+.threadRow.marked .threadActions {
+  opacity: 1;
+  pointer-events: auto;
+}
+.threadRow:has(.threadActions :is(:focus-visible, [data-popup-open])) .threadStatus,
+.threadRow.marked .threadStatus {
+  display: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .threadRow:hover .threadActions {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .threadRow:hover .threadStatus {
+    display: none;
+  }
+  .threadRow:hover .threadMeta {
+    padding-right: 86px;
+  }
+  .threadRow:hover .agentMark {
+    opacity: 1;
+  }
+  .threadRow:not(.selected, .marked):hover {
+    background: #ffffff0a;
+  }
+  .thread:hover:not(:disabled) {
+    background: transparent;
+  }
+}
+.renameThread {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: 28px;
+  height: 24px;
+  font-size: 14px;
+  background: var(--panel);
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  padding: 0 4px;
+}
+.shelf {
+  flex: none;
+  height: 34px;
+  margin: 0 var(--inset);
+  padding: 0 10px;
+  color: var(--body);
+  font-size: 12px;
+}
+.shelf svg {
+  color: var(--muted);
+}
+.shelfRows {
+  max-height: 30vh;
+  flex: none;
+}
+.emptyList {
+  padding: 12px;
+  margin: 20px auto;
+  color: var(--sub);
+}
+.sideBottom {
+  padding: 5px 9px 9px;
+  gap: 0;
+}
+.sideBottom button {
+  height: 32px;
+  padding: 0 8px;
+  gap: 7px;
+  color: var(--sub);
+}
+.sideBottom .demo {
+  font-size: 12px;
+  color: var(--muted);
+  gap: 5px;
+}
+.threadUndo {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  white-space: nowrap;
+}
+.threadUndo button {
+  color: var(--accent);
+  padding: 3px;
+}
+@media (max-height: 600px) {
+  .shelfRows {
+    max-height: 20vh;
+  }
+}

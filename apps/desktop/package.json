@@ -1,0 +1,23 @@
+{
+  "name": "@mulehang/desktop",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@mulehang/contracts": "workspace:*",
+    "@mulehang/pi-runtime": "workspace:*",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "lucide-react": "0.577.0",
+    "@mulehang/workspace": "workspace:*",
+    "@xterm/xterm": "6.0.0",
+    "@xterm/addon-fit": "0.11.0",
+    "diff": "^8.0.4",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1",
+    "rehype-highlight": "^7.0.2"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0"
+  }
+}

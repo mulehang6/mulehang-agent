@@ -1,0 +1,33 @@
+{
+  "name": "mulehang-desktop",
+  "version": "0.2.0-alpha.1",
+  "description": "Mulehang desktop workbench for Pi",
+  "private": true,
+  "type": "module",
+  "main": "apps/desktop/dist/main.cjs",
+  "packageManager": "pnpm@11.25.0",
+  "engines": {
+    "node": ">=24.12.0"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "pnpm typecheck && node scripts/build.mjs",
+    "test": "node --test \"packages/*/test/*.test.ts\" \"apps/desktop/test/*.test.ts\"",
+    "test:cli": "node packages/pi-runtime/test/cli-smoke.mjs",
+    "test:desktop": "node scripts/desktop-smoke.cjs",
+    "desktop": "electron .",
+    "package:win": "pnpm run stage && electron-builder --config electron-builder.yml --win nsis --x64 --publish never",
+    "stage": "pnpm build && node scripts/stage.mjs && pnpm --dir dist/production-pi --filter @mulehang/pi-runtime install --offline --prod --ignore-scripts --frozen-lockfile && node scripts/notices.mjs",
+    "package:linux": "pnpm run stage && electron-builder --config electron-builder.yml --linux tar.gz --x64 --publish never",
+    "package:win:cross": "pnpm run stage && electron-builder --config electron-builder.yml --win dir --x64 --publish never && node scripts/cross-nsis.mjs",
+    "package:win:zip": "pnpm run stage && electron-builder --config electron-builder.yml --win zip --x64 --publish never"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.0",
+    "playwright": "1.62.1",
+    "electron": "45.8.3",
+    "electron-builder": "26.18.0",
+    "esbuild": "0.28.2",
+    "typescript": "5.9.3"
+  }
+}

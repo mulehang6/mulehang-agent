@@ -50,3 +50,9 @@ logs/
 /.ai/mcp/
 /.air/mcp.json
 /.claude/worktrees/
+
+### Pi desktop workspace ###
+node_modules/
+/release/
+/apps/desktop/dist/
+/packages/pi-runtime/dist/

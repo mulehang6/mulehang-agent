@@ -1,0 +1,12 @@
+packages:
+  - apps/desktop
+  - packages/*
+nodeLinker: hoisted
+allowBuilds:
+  esbuild: true
+  electron: false
+  electron-winstaller: false
+  protobufjs: false
+supportedArchitectures:
+  os: [ current, linux, win32 ]
+  cpu: [ current, x64 ]

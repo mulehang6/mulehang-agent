@@ -1,0 +1,21 @@
+{
+  "name": "@mulehang/pi-runtime",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./live": "./src/live.ts"
+  },
+  "files": [
+    "dist"
+  ],
+  "dependencies": {
+    "@earendil-works/pi-coding-agent": "1.12.0",
+    "@earendil-works/pi-ai": "1.12.0",
+    "@lydell/node-pty": "1.2.0-beta.19"
+  },
+  "devDependencies": {
+    "@mulehang/contracts": "workspace:*",
+    "@mulehang/workspace": "workspace:*"
+  }
+}

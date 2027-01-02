@@ -17,7 +17,7 @@ import { diffLines } from 'diff'
 import type { Change, Entry, FileView } from '@mulehang/contracts'
 import { api, type Desk } from './session.ts'
 
-export type Panel = 'tree' | 'settings' | 'review' | 'files'
+export type Panel = 'tree' | 'review' | 'files'
 type Props = { d: Desk; close: () => void }
 type Edit = { file: FileView; text: string }
 const buffers = new Map<string, Edit>()
@@ -359,12 +359,12 @@ export function Tree({ d, close }: Props) {
     <div className="scroll">
       <div className="bar">
         <input value={name} onChange={(e) => setName(e.target.value)} />
-        <button disabled={!d.live || d.live.running} onClick={() => d.tree('rename', name)}>
+        <button disabled={!!d.live?.running} onClick={() => d.tree('rename', name)}>
           重命名
         </button>
       </div>
       <button
-        disabled={!d.live || d.live.running || !d.view?.leaf}
+        disabled={!!d.live?.running || !d.view?.leaf}
         onClick={() => d.tree('clone', d.view!.leaf!)}
       >
         复制当前分支
@@ -378,7 +378,7 @@ export function Tree({ d, close }: Props) {
           <b>{n.title}</b>
           <div className="bar">
             <button
-              disabled={!d.live || d.live.running}
+              disabled={!!d.live?.running}
               onClick={() => {
                 void d.tree('navigate', n.id)
                 close()
@@ -387,7 +387,7 @@ export function Tree({ d, close }: Props) {
               切换至此
             </button>
             {n.user && (
-              <button disabled={!d.live || d.live.running} onClick={() => d.tree('fork', n.id)}>
+              <button disabled={!!d.live?.running} onClick={() => d.tree('fork', n.id)}>
                 从这里派生
               </button>
             )}
@@ -397,53 +397,6 @@ export function Tree({ d, close }: Props) {
     </div>
   )
 }
-export function Settings({ d }: Props) {
-  const { places, ...prefs } = d.state.prefs
-  async function change(options: Partial<typeof prefs>) {
-    await d.act({ kind: 'prefs', ...prefs, ...options })
-    await d.restore()
-  }
-  return (
-    <div className="scroll settings">
-      <h3>工作台</h3>
-      <button onClick={() => change({ light: !prefs.light })}>
-        外观 · {prefs.light ? '浅色' : '深色'}
-      </button>
-      <button onClick={() => change({ compact: !prefs.compact })}>
-        密度 · {prefs.compact ? '紧凑' : '标准'}
-      </button>
-      <button onClick={() => change({ group: !prefs.group })}>
-        会话排序 · {prefs.group ? '按项目' : '最近使用'}
-      </button>
-      <h3>Pi 资源与模型</h3>
-      <small>使用 Pi CLI 的模型和认证配置。更改资源后断开并重连以重新加载。</small>
-      {!d.live ? (
-        <p>连接 Pi 后查看资源</p>
-      ) : (
-        <>
-          <p>
-            {d.live.models.length
-              ? '可用模型 ' + d.live.models.length + ' 个'
-              : '未发现可用模型，请先通过 Pi CLI 配置'}
-          </p>
-          {d.live.resources.map((v, i) => (
-            <div key={i}>{v}</div>
-          ))}
-          <button
-            disabled={d.live.running}
-            onClick={async () => {
-              await d.act({ kind: 'release', handle: d.key })
-              await d.reload()
-            }}
-          >
-            断开 Pi 并关闭终端
-          </button>
-        </>
-      )}
-    </div>
-  )
-}
-
 /** User shell is independent of model approvals. Reattach to bounded main-process scrollback. */
 export function Console({ d, close }: Props) {
   const host = useRef<HTMLDivElement>(null)

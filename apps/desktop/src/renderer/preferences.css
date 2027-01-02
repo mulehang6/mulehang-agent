@@ -1,0 +1,121 @@
+.preferences nav {
+  width: clamp(168px, 28%, 240px);
+  padding: 0 8px;
+  background: var(--dark);
+  border-right: 1px solid var(--border);
+}
+.preferences h2 {
+  height: 48px;
+  display: flex;
+  align-items: center;
+  font-size: 14px;
+  font-weight: 550;
+  margin: 0;
+}
+.preferences nav h2 {
+  padding-left: 8px;
+}
+.preferences nav > button {
+  width: 100%;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 7px 8px;
+  margin: 2px 0;
+}
+.preferences nav .search {
+  margin: 5px 0 9px;
+}
+.preferences section {
+  flex: 1;
+  min-width: 0;
+  padding: 0 24px 16px;
+  overflow: auto;
+}
+.preferences section > h2 {
+  border-bottom: 1px solid var(--border);
+  margin: 0 -24px 10px;
+  padding: 0 20px;
+}
+.preferences h3 {
+  font-size: 14px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.preferences p {
+  margin: 4px 0 0;
+  color: var(--soft);
+  font-size: 12px;
+}
+.preferences p + h3 {
+  margin-top: 20px;
+}
+.pref-line {
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 82px;
+  gap: 10px;
+}
+.pref-line b {
+  font-weight: 500;
+}
+.segments {
+  display: flex;
+  background: var(--shade);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 4px;
+  font-size: 12px;
+}
+.segments button {
+  padding: 6px 9px;
+}
+.segments button[aria-pressed='true'] {
+  background: var(--selected);
+  color: var(--ink);
+  box-shadow: 0 1px 3px #0002;
+}
+.segments svg {
+  width: 14px;
+}
+.preferences button[role='switch'] {
+  width: 36px;
+  height: 22px;
+  border-radius: 14px;
+  padding: 3px;
+  justify-content: flex-start;
+  background: var(--line);
+}
+.preferences [role='switch'] i {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--ink);
+}
+.preferences button[role='switch'][aria-checked='true'] {
+  justify-content: flex-end;
+  background: var(--primary);
+}
+.preferences [role='switch'][aria-checked='true'] i {
+  background: white;
+}
+.resource {
+  font-size: 13px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--shade);
+  padding: 4px 14px;
+  margin-bottom: 16px;
+}
+.resource div {
+  padding: 10px 0;
+  overflow-wrap: anywhere;
+}
+.resource div + div {
+  border-top: 1px solid var(--border);
+}
+.resource svg {
+  float: right;
+  color: var(--accent);
+}

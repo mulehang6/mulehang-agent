@@ -4,11 +4,17 @@ import remarkGfm from 'remark-gfm'
 import highlight from 'rehype-highlight'
 import {
   ArrowDown,
+  Eye,
+  Search,
+  SquareTerminal,
+  FilePenLine,
+  Wrench,
+  ShieldCheck,
+  LoaderCircle,
   ArrowUp,
   ChevronRight,
   Copy,
   CornerDownLeft,
-  FilePlus,
   Quote,
   Square,
   X,
@@ -16,6 +22,8 @@ import {
   Paperclip,
 } from 'lucide-react'
 import type { Choice, Prompt, ViewLine, Mode } from '@mulehang/contracts'
+import { ChangeSummary } from './ChangeSummary.tsx'
+import { turns, elapsedTime } from './turns.ts'
 import { modes, type Desk } from './session.ts'
 
 /** Untrusted Markdown cannot inject HTML, remote images or links that navigate the window. */
@@ -75,19 +83,41 @@ function Message({ line, d }: { line: ViewLine; d: Desk }) {
 /** Mount tool bodies only when explicitly expanded. */
 function Tool({ line, file }: { line: ViewLine; file: (path: string) => void }) {
   const [open, toggle] = useState(false)
+  const name = line.name || line.text.replace(/^失败 · /, '')
+  const Icon =
+    name === 'read'
+      ? Eye
+      : name === 'bash'
+        ? SquareTerminal
+        : ['grep', 'find', 'ls'].includes(name)
+          ? Search
+          : ['write', 'edit'].includes(name)
+            ? FilePenLine
+            : Wrench
+  const labels: Record<string, string> = {
+    read: '读取',
+    ls: '列出目录',
+    grep: '搜索',
+    find: '查找',
+    edit: '编辑',
+    write: '写入',
+    bash: '运行',
+  }
+  const failed = line.status === '失败' || line.text.startsWith('失败 · ')
   return (
     <div className="tool">
       <button className="tooltitle" aria-expanded={open} onClick={() => toggle(!open)}>
-        <ChevronRight />
-        <b>{line.name || '工具'}</b>
-        <span>{line.text}</span>
-        {line.status !== '完成' && <em>{line.status}</em>}
+        <Icon />
+        <b>{labels[name] || name}</b>
+        {line.name && <span>{line.text}</span>}
+        {failed ? <em>失败</em> : line.status && line.status !== '完成' && <small>{line.status}</small>}
+        <ChevronRight className="chevron" />
       </button>
       {open && (
         <section>
           {line.path && <button onClick={() => file(line.path!)}>{line.path} ↗</button>}
           {line.text && <pre>{line.text}</pre>}
-          {line.detail && <pre>{line.detail}</pre>}
+          {line.detail && <pre className={line.status === '失败' ? 'failure' : ''}>{line.detail}</pre>}
           <button onClick={() => navigator.clipboard.writeText(line.detail || line.text)}>
             <Copy />
             复制
@@ -97,27 +127,39 @@ function Tool({ line, file }: { line: ViewLine; file: (path: string) => void }) 
     </div>
   )
 }
-function Log({
+function Activity({
   lines,
   file,
+  d,
   elapsed,
 }: {
   lines: ViewLine[]
   file: (path: string) => void
+  d: Desk
   elapsed?: number
 }) {
-  const [show, set] = useState(false)
-  const body = lines.map((line, i) => <Tool key={i} line={line} file={file} />)
-  return elapsed ? (
-    <details onToggle={(e) => set(e.currentTarget.open)}>
-      <summary>
-        <ChevronRight />
-        用时 {Math.ceil(elapsed / 1000)} 秒 · {lines.length} 项操作
-      </summary>
-      {show && body}
-    </details>
-  ) : (
-    body
+  const [expanded, set] = useState(false)
+  const failed = lines.some((l) => l.status === '失败' || l.text.startsWith('失败 · '))
+  const label =
+    elapsed != null
+      ? '用时 ' + elapsedTime(elapsed)
+      : lines.filter((l) => l.role === 'tool').length + ' 项操作'
+  return (
+    <div className="activity">
+      <button onClick={() => set(!expanded)} aria-expanded={expanded}>
+        {label}
+        {failed && <em>有操作失败</em>}
+        <ChevronRight className="chevron" />
+      </button>
+      {expanded &&
+        lines.map((line, i) =>
+          line.role === 'tool' ? (
+            <Tool key={i} line={line} file={file} />
+          ) : (
+            <Message key={i} d={d} line={line} />
+          ),
+        )}
+    </div>
   )
 }
 export function Timeline({
@@ -139,33 +181,33 @@ export function Timeline({
   }, [d.view, follow])
   const body: ReactNode[] = []
   const start = Math.max(0, lines.length - limit)
-  let elapsed: number | undefined
-  for (let i = start; i < lines.length; i++) {
-    const line = lines[i]!
-    if (line.role === 'user') elapsed = line.duration
-    if (line.role === 'tool') {
-      let end = i + 1
-      while (lines[end]?.role === 'tool') end++
+  for (const { index, user, entries, activity, run, active } of turns(lines, start, !!d.live?.running)) {
+    if (user) body.push(<Message key={'u' + index} d={d} line={user} />)
+    if (activity.length)
       body.push(
-        <Log
-          lines={lines.slice(i, end)}
-          key={i}
-          file={file}
-          elapsed={elapsed ?? (line.run ? undefined : 0)}
-        />,
+        <Activity key={'a' + index} d={d} lines={activity} file={file} elapsed={user?.duration} />,
       )
-      i = end - 1
-    } else body.push(<Message key={i} d={d} line={line} />)
-    if (line.run && lines[i + 1]?.run !== line.run) {
-      const changes = d.live?.changes.filter((c) => c.run === line.run)
-      if (changes?.length)
-        body.push(
-          <button className="changes spread" key={'r' + i} onClick={() => review(line.run)}>
-            <FilePlus />
-            {changes.length} 个文件已变更<span>审查本轮 ↗</span>
-          </button>,
-        )
-    }
+    else if (user?.duration != null && !active && entries.length)
+      body.push(
+        <div className="activity elapsed" key={'e' + index}>
+          用时 {elapsedTime(user.duration)}
+        </div>,
+      )
+    entries.forEach((line, i) => {
+      const key = index + '-' + i
+      body.push(
+        line.role === 'tool' ? (
+          <Tool key={key} line={line} file={file} />
+        ) : (
+          <Message key={key} d={d} line={line} />
+        ),
+      )
+    })
+    const changes = run ? d.live?.changes.filter((c) => c.run === run) : undefined
+    if (changes?.length)
+      body.push(
+        <ChangeSummary changes={changes} key={'r' + index} file={file} review={() => review(run)} />,
+      )
   }
   return (
     <article
@@ -262,7 +304,7 @@ export function Composer({ d, files }: { d: Desk; files: () => void }) {
     reader.readAsDataURL(file)
   }
   async function submit() {
-    if (sending || (!d.draft.trim() && !images.length) || !live) return
+    if (sending || d.busy || (!d.draft.trim() && !images.length)) return
     d.setError('')
     setSending(true)
     const requestId = crypto.randomUUID()
@@ -273,9 +315,9 @@ export function Composer({ d, files }: { d: Desk; files: () => void }) {
       requestId,
       text: d.draft,
       images,
-      behavior: live.running ? (steer ? 'steer' : 'followUp') : 'prompt',
+      behavior: live?.running ? (steer ? 'steer' : 'followUp') : 'prompt',
     })
-    if (result.error) mark.current = null
+    if (!result.handle) mark.current = null
     setSending(false)
   }
   const menu =
@@ -285,9 +327,18 @@ export function Composer({ d, files }: { d: Desk; files: () => void }) {
   return (
     <div className="composer-zone">
       {(d.error || live?.error) && (
-        <button className="error" onClick={() => d.setError('')}>
+        <div role="alert" className="error">
           {d.error || live?.error}
-        </button>
+          {!live?.running && /载入|外部|进程退出/.test(d.error || live?.error || '') ? (
+            <button onClick={() => d.recover()}>重新载入</button>
+          ) : (
+            d.error && (
+              <button title="关闭提示" onClick={() => d.setError('')}>
+                <X />
+              </button>
+            )
+          )}
+        </div>
       )}
       {live?.pending.map((item) => (
         <Question key={item.id} item={item} d={d} />
@@ -306,11 +357,12 @@ export function Composer({ d, files }: { d: Desk; files: () => void }) {
           </button>
         ))}
         <textarea
-          placeholder={live ? '输入消息，@ 引用文件，/ 使用命令…' : '浏览模式 · 连接 Pi 后可发送消息'}
+          aria-label="消息"
+          placeholder="输入消息，@ 引用文件，/ 使用命令"
           value={d.draft}
           maxLength={128000}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && live) {
+            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault()
               void submit()
             }
@@ -324,7 +376,8 @@ export function Composer({ d, files }: { d: Desk; files: () => void }) {
           }}
           onChange={(e) => {
             d.edit(e.target.value)
-            if (e.target.value.endsWith('@') && live) files()
+            if (e.target.value.endsWith('@')) files()
+            if (e.target.value === '/' && !live) void d.prepare()
           }}
         />
         <div className="bar">
@@ -341,21 +394,29 @@ export function Composer({ d, files }: { d: Desk; files: () => void }) {
           <button title="添加图片" onClick={() => input.current?.click()}>
             <Paperclip />
           </button>
+          <span className="spacer" />
+          <i className="pi-mark" title="Pi">
+            π
+          </i>
           {live ? (
             <>
               <select
                 aria-label="模型"
                 disabled={live.running}
+                title={
+                  live.model + (live.usage != null ? ' · 上下文 ' + Math.round(live.usage) + '%' : '')
+                }
                 value={live.model}
                 onChange={(e) => d.act({ kind: 'model', handle, model: e.target.value })}
               >
                 {[...new Set([...live.models, live.model])].map((m) => (
                   <option key={m} value={m}>
-                    {m || '未配置模型'}
+                    {m.slice(m.indexOf('/') + 1) || '未配置模型'}
                   </option>
                 ))}
               </select>
               <select
+                title="思考强度"
                 aria-label="思考强度"
                 disabled={live.running}
                 value={live.level}
@@ -364,62 +425,65 @@ export function Composer({ d, files }: { d: Desk; files: () => void }) {
                 }
               >
                 {live.levels.map((x) => (
-                  <option key={x}>{x}</option>
+                  <option key={x} value={x}>
+                    {x === 'off' ? '不思考' : x}
+                  </option>
                 ))}
               </select>
-              <span className="spacer" />
-              {live.running && (
-                <>
-                  <button onClick={() => setSteer(!steer)}>{steer ? '引导' : '排队'}</button>
-                  <button title="停止" onClick={() => d.act({ kind: 'stop', handle })}>
-                    <Square />
-                  </button>
-                </>
-              )}
-              <button
-                className="send"
-                title="发送"
-                disabled={sending || (!d.draft.trim() && !images.length)}
-                onClick={submit}
-              >
-                {live.running ? <CornerDownLeft /> : <ArrowUp />}
-              </button>
             </>
           ) : (
+            <button
+              className="default-model"
+              disabled={sending}
+              title="选择模型"
+              onClick={async () => {
+                if (await d.prepare())
+                  requestAnimationFrame(() => {
+                    const select = document.querySelector<HTMLSelectElement>('[aria-label="模型"]')
+                    if (!select || select.disabled) return
+                    select.focus()
+                    if (navigator.userActivation.isActive) select.showPicker()
+                  })
+              }}
+            >
+              默认模型
+            </button>
+          )}
+          <label className="permissions" title={modes[live?.mode ?? 'default'] + ' · 权限模式'}>
+            <ShieldCheck />
+            {live && live.mode !== 'default' && <small>{modes[live.mode]}</small>}
+            <select
+              disabled={d.busy || sending || live?.running}
+              aria-label="权限模式"
+              value={live?.mode ?? 'default'}
+              onChange={(e) => d.connect(e.target.value as Mode)}
+            >
+              {Object.entries(modes).map(([v, label]) => (
+                <option value={v} key={v}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          {live?.running && (
             <>
-              <span className="spacer" />
-              <button disabled={d.busy} className="primary" onClick={() => d.connect('default')}>
-                {d.busy ? '连接中…' : '连接 Pi'}
+              <button onClick={() => setSteer(!steer)}>{steer ? '引导' : '排队'}</button>
+              <button title="停止" onClick={() => d.act({ kind: 'stop', handle })}>
+                <Square />
               </button>
             </>
           )}
+          <button
+            className="send"
+            title="发送"
+            disabled={d.busy || sending || (!d.draft.trim() && !images.length)}
+            onClick={submit}
+          >
+            {sending ? <LoaderCircle /> : live?.running ? <CornerDownLeft /> : <ArrowUp />}
+          </button>
         </div>
-      </div>
-      <div className="bar meta">
-        <span title={d.selected?.cwd}>{live?.branch || projectName(d.selected?.cwd)}</span>
-        <span className="spacer" />
-        <select
-          disabled={d.busy || live?.running}
-          aria-label="权限模式"
-          value={live?.mode ?? ''}
-          onChange={(e) => d.connect(e.target.value as Mode)}
-        >
-          {!live && (
-            <option value="" disabled>
-              浏览模式
-            </option>
-          )}
-          {Object.entries(modes).map(([v, label]) => (
-            <option value={v} key={v}>
-              {label}
-            </option>
-          ))}
-        </select>
-        {live?.usage != null && <span>{Math.round(live.usage)}%</span>}
       </div>
     </div>
   )
-}
-function projectName(cwd?: string) {
-  return cwd?.split(/[\\/]/).at(-1) ?? ''
 }

@@ -7,6 +7,7 @@ export type Snapshot = { leaf: string | null; lines: Line[]; tree?: NodeInfo[]; 
 export type Catalog = { rows: SessionRow[]; custom: boolean }
 export type Source = 'current' | 'choose' | 'default'
 export type Desktop = {
+  settings(handle?: string, resources?: boolean): Promise<void>
   act(action: Action): Promise<Reply>
   restore(): Promise<State>
   watch(cb: (event: Event) => void): () => void

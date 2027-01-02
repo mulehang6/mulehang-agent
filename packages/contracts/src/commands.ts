@@ -15,6 +15,7 @@ export const actions = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('create') }),
   z.strictObject({ kind: z.literal('attach'), handle, mode }),
   z.strictObject({ kind: z.literal('release'), handle }),
+  z.strictObject({ kind: z.literal('prepare'), handle }),
   z.strictObject({ kind: z.literal('draft'), handle, text }),
   z.strictObject({
     kind: z.literal('submit'),
@@ -47,6 +48,7 @@ export const actions = z.discriminatedUnion('kind', [
   }),
   z.strictObject({ kind: z.literal('files'), handle, path: z.string().max(2048) }),
   z.strictObject({ kind: z.literal('read'), handle, path: short }),
+  z.strictObject({ kind: z.literal('projectEditor'), handle }),
   z.strictObject({ kind: z.literal('external'), handle, path: short }),
   z.strictObject({
     kind: z.literal('save'),
@@ -133,7 +135,38 @@ export type Reply = {
 export type Event =
   | { type: 'live'; handle: string; live: Live }
   | { type: 'terminal'; handle: string; term: TerminalView }
+  | { type: 'sleep'; handle: string }
+  | { type: 'preferences'; prefs: Prefs }
   | { type: 'alert'; handle: string; error: string }
 export const events = 'mulehang:events:v1'
 export const control = 'mulehang:control:v1'
 export const restore = 'mulehang:restore:v1'
+
+export const settingsChannel = 'mulehang:settings:v1'
+export const appearance = z.strictObject({
+  group: z.boolean(),
+  light: z.boolean(),
+  compact: z.boolean(),
+})
+export const settingsRequest = z.discriminatedUnion('kind', [
+  z.strictObject({
+    kind: z.literal('show'),
+    handle: handle.optional(),
+    resources: z.boolean().optional(),
+  }),
+  z.strictObject({ kind: z.literal('read') }),
+  z.strictObject({ kind: z.literal('update'), value: appearance }),
+])
+export type Appearance = z.infer<typeof appearance>
+export type SettingsInfo = {
+  showResources: boolean
+  appearance: Appearance
+  title?: string
+  resources: string[]
+  models: string[]
+  model?: string
+}
+export type SettingsApi = {
+  read: () => Promise<SettingsInfo>
+  update: (value: Appearance) => Promise<SettingsInfo>
+}

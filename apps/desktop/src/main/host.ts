@@ -1,4 +1,5 @@
 import { app, dialog, utilityProcess, shell, type BrowserWindow } from 'electron'
+import { Activations, canSuspend } from './lifecycle.ts'
 import { randomUUID } from 'node:crypto'
 import { existsSync, readFileSync, writeFileSync, renameSync, realpathSync } from 'node:fs'
 import { resolve, join } from 'node:path'
@@ -84,6 +85,13 @@ export class Host {
   observed = new Map<string, string>()
   directory?: string
   opening = new Set<string>()
+  private starts = new Activations<Reply>()
+  private closing = new Map<string, Promise<void>>()
+  private lastUsed = new Map<string, number>()
+  private approved = new Set<string>()
+  private quitting = false
+  trustedRoots = new Map<string, string>()
+  active = ''
   submissions = new Map<string, string>()
   prefPath = join(app.getPath('userData'), 'workbench-v1.json')
   state: State = {
@@ -120,6 +128,13 @@ export class Host {
       const it = this.index.get(key)
       if (it) next.set(key, it)
     }
+    for (const handle of this.observed.keys()) {
+      if (!next.has(handle)) {
+        this.observed.delete(handle)
+        this.trustedRoots.delete(handle)
+        this.lastUsed.delete(handle)
+      }
+    }
     this.index = next
     this.directory = directory
     return {
@@ -127,13 +142,38 @@ export class Host {
       custom: !!directory,
     }
   }
+  touch(key: string) {
+    this.lastUsed.set(key, Date.now())
+  }
+  suspendIdle() {
+    for (const key of this.owners.keys()) {
+      const live = this.state.live[key]
+      if (
+        !live ||
+        key === this.active ||
+        this.starts.has(key) ||
+        this.opening.has(this.index.get(key)?.path ?? '') ||
+        Date.now() - (this.lastUsed.get(key) ?? Date.now()) < 600000
+      )
+        continue
+      if (!canSuspend(live, this.state.terms[key] ?? [], this.observed.get(key))) continue
+      void this.detach(key)
+      this.send({ type: 'sleep', handle: key })
+    }
+  }
   async detach(key: string) {
+    if (this.closing.has(key)) return this.closing.get(key)
+    this.lastUsed.delete(key)
     const owner = this.owners.get(key)
     this.owners.delete(key)
     delete this.state.live[key]
     delete this.state.terms[key]
     this.observed.delete(key)
-    await owner?.close()
+    if (owner) {
+      const closed = owner.close().finally(() => this.closing.delete(key))
+      this.closing.set(key, closed)
+      await closed
+    }
   }
   /** A JSONL header alone never grants desktop access to its claimed cwd. */
   async connect(a: Extract<Action, { kind: 'create' | 'attach' }>): Promise<Reply> {
@@ -147,6 +187,7 @@ export class Host {
       })
       if (!result.filePaths[0]) return {}
       cwd = realpathSync(result.filePaths[0])
+      this.approved.add(cwd)
     } else {
       if (!item || !item.row.cwd) throw Error('STALE_SESSION')
       cwd = realpathSync(item.row.cwd)
@@ -166,19 +207,29 @@ export class Host {
           : mode === 'auto'
             ? '符合条件的命令会交给当前模型单独审查，可能自动执行。'
             : 'Pi 将使用此目录和本机模型配置。'
-      if (item) {
+      if (old) await this.closing.get(old)
+      if (old && !this.observed.has(old)) throw Error('STALE_SESSION')
+      const known = old && (this.trustedRoots.get(old) === cwd || this.approved.has(cwd))
+      const terminals = old && this.state.terms[old]?.some((t) => !t.closed)
+      const elevated = mode === 'auto' || mode === 'full'
+      if (item && (!known || elevated || terminals)) {
         const result = await dialog.showMessageBox(this.win, {
           type: 'question',
-          title: '确认工作目录',
+          title: elevated ? '确认权限' : '确认工作目录',
           message: cwd,
           detail:
-            warning + ' 连接会话可能更新 Pi 元数据。切换权限会关闭当前终端。请先退出同一会话的 CLI。',
-          buttons: ['取消', '连接'],
+            warning +
+            (terminals ? ' 切换权限将关闭此会话的终端。' : '') +
+            ' 请勿与 CLI 同时写入同一会话。',
+          buttons: ['取消', elevated ? '确认切换' : '允许访问'],
           defaultId: 0,
           cancelId: 0,
         })
         if (result.response !== 1) return {}
+        this.approved.add(cwd)
       }
+      if (this.quitting) throw Error('WORKER_EXITED')
+      if (old && this.index.get(old)?.row.cwd !== item?.row.cwd) throw Error('STALE_SESSION')
       if (old && this.owners.has(old)) {
         if (this.state.live[old]?.running) throw Error('BUSY')
         await this.owners.get(old)!.act(a)
@@ -187,7 +238,7 @@ export class Host {
         fresh = observed === 'new'
         if (!fresh && observed) this.observed.set(old, observed)
       }
-      if (old && !fresh && !this.observed.has(old)) throw Error('请先刷新会话')
+      if (old && !fresh && !this.observed.has(old)) throw Error('STALE_SESSION')
       const input: Boot = {
         cwd,
         mode,
@@ -212,6 +263,7 @@ export class Host {
             delete this.state.terms[key]
           }
           key = next
+          this.touch(key)
           this.observed.set(key, stamp)
           this.owners.set(key, owner)
           this.index.set(key, current)
@@ -237,10 +289,15 @@ export class Host {
         () => {
           if (this.owners.get(key) !== owner) return
           this.owners.delete(key)
+          this.lastUsed.delete(key)
           delete this.state.live[key]
           delete this.state.terms[key]
           this.observed.delete(key)
-          this.send({ type: 'alert', handle: key, error: 'Pi 进程退出，结果未知。请检查文件并刷新。' })
+          this.send({
+            type: 'alert',
+            handle: key,
+            error: 'Pi 进程退出，结果未知。请核对文件并重新载入会话。',
+          })
         },
       )
       if (old) this.owners.set(old, owner)
@@ -256,6 +313,11 @@ export class Host {
     } finally {
       this.opening.delete(lock)
     }
+  }
+  /** A cold conversation starts only when the user requests an operation. */
+  prepare(handle: string): Promise<Reply> {
+    if (this.state.live[handle] && !this.starts.has(handle)) return Promise.resolve({ handle })
+    return this.starts.run(handle, () => this.connect({ kind: 'attach', mode: 'default', handle }))
   }
   async act(value: unknown): Promise<Reply> {
     const a = actions.parse(value)
@@ -284,13 +346,21 @@ export class Host {
       this.state.drafts[key] = a.text
       return {}
     }
+    this.touch(key)
+    if (a.kind === 'prepare') return this.prepare(key)
     if (a.kind === 'release') {
-      if (this.state.live[key]?.running) throw Error('BUSY')
+      if (this.starts.has(key) || this.opening.has(item.path) || this.state.live[key]?.running)
+        throw Error('BUSY')
+      if (this.observed.get(key) === 'new') throw Error('此会话尚未保存，请先发送消息。')
+      if (this.state.terms[key]?.some((t) => !t.closed)) throw Error('请先关闭此会话的终端。')
       await this.detach(key)
       return {}
     }
+    if (a.kind === 'submit' || a.kind === 'tree' || a.kind === 'model') {
+      if (!(await this.prepare(key)).handle) return {}
+    }
     const owner = this.owners.get(key)
-    if (!owner) throw Error('请先连接工作目录')
+    if (!owner) throw Error('STALE_SESSION')
     const cwd = item.row.cwd
     switch (a.kind) {
       case 'files':
@@ -301,12 +371,16 @@ export class Host {
         return { file: save(cwd, a.path, a.version, a.text) }
       case 'changes':
         return { changes: await changes(cwd) }
+      case 'projectEditor':
       case 'external': {
-        const path = local(cwd, a.path).file
-        if (!/\.(ts|tsx|js|jsx|json|md|py|kt|java|css|html|txt|rs|go|c|cpp|yaml|yml)$/i.test(path))
+        const path = a.kind === 'projectEditor' ? cwd : local(cwd, a.path).file
+        if (
+          a.kind === 'external' &&
+          !/\.(ts|tsx|js|jsx|json|md|py|kt|java|css|html|txt|rs|go|c|cpp|yaml|yml)$/i.test(path)
+        )
           throw Error('仅允许在编辑器中打开源文件')
         const result = await dialog.showMessageBox(this.win, {
-          message: '使用 VS Code 打开文件？',
+          message: a.kind === 'projectEditor' ? '使用 VS Code 打开项目？' : '使用 VS Code 打开文件？',
           detail: path,
           buttons: ['取消', '打开'],
           cancelId: 0,
@@ -347,6 +421,10 @@ export class Host {
     for (const owner of this.owners.values()) void owner.verify()
   }
   async close() {
-    await Promise.all([...this.owners.keys()].map((key) => this.detach(key)))
+    this.quitting = true
+    await Promise.all([
+      ...this.closing.values(),
+      ...[...this.owners.keys()].map((key) => this.detach(key)),
+    ])
   }
 }

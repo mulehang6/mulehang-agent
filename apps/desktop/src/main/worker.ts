@@ -1,11 +1,11 @@
-import { listSessions, readSession, stamp } from '@mulehang/pi-runtime'
+import { projectTrust, listSessions, readSession, stamp } from '@mulehang/pi-runtime'
 import { start } from '@mulehang/pi-runtime/live'
 import { actions, type Action } from '@mulehang/contracts'
 import type { IPty } from '@lydell/node-pty'
 
 export type Query =
   | { v: 1; op: 'list'; directory?: string }
-  | { v: 1; op: 'open'; path: string; id: string }
+  | { v: 1; op: 'open'; path: string; id: string; cwd?: string }
 /** Discovery never activates a provider or any user extensions. */
 async function query(input: Query) {
   if (input.op === 'list' && (input.directory === undefined || typeof input.directory === 'string'))
@@ -14,7 +14,7 @@ async function query(input: Query) {
     const before = stamp(input.path)
     const view = await readSession(input.path, input.id, true)
     if (stamp(input.path) !== before) throw Error('EXTERNAL_CHANGE')
-    return { ...view, stamp: before }
+    return { ...view, stamp: before, trust: input.cwd ? projectTrust(input.cwd) : null }
   }
   throw Error('INVALID_REQUEST')
 }

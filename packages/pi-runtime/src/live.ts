@@ -71,7 +71,7 @@ export async function start(input: Boot, publish: Publish) {
     seq: 0,
     mode,
     running: false,
-    stage: '连接 Pi',
+    stage: '准备会话',
     error: '',
     lines: [],
     pending: [],
@@ -103,7 +103,7 @@ export async function start(input: Boot, publish: Publish) {
   function externalChange() {
     if (conflict || disposed) return
     conflict = true
-    state.error = 'Pi 会话已被外部更改，请断开后刷新。已发生的操作请核对工作区。'
+    state.error = '检测到 Pi 会话有外部更改，请重新载入并核对工作区。'
     if (state.running) {
       stop = true
       dialogs.cancel()

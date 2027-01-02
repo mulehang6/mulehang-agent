@@ -4,6 +4,7 @@ import { readFile, lstat, realpath } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import {
   getAgentDir,
+  ProjectTrustStore,
   SessionManager,
   SettingsManager,
   parseSessionEntries,
@@ -143,5 +144,15 @@ export function candidate(manager: SessionManager, title: string): Candidate {
         .update(JSON.stringify([path, id]))
         .digest('hex'),
     },
+  }
+}
+
+/** The host consumes only a trust decision, never the contents of Pi's trust file. */
+export function projectTrust(cwd: string) {
+  try {
+    return new ProjectTrustStore(getAgentDir()).get(cwd)
+  } catch {
+    // An unreadable trust store must not prevent browsing history or grant access.
+    return null
   }
 }

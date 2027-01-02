@@ -7,6 +7,54 @@ const cwd = path.join(home, 'atlas-api')
 fs.mkdirSync(cwd)
 require('node:child_process').execFileSync('git', ['init', '-q', cwd])
 fs.writeFileSync(path.join(cwd, 'test.txt'), 'first\n')
+// Exercise the real history reader with multiple project names and tool rows, without starting Pi.
+function seedHistory(dir) {
+  const records = [
+    ['harbor', '离线编辑在重新连接后同步，防止重复提交。', 12],
+    ['atlas-api', '修复缓存并发写入的问题', 28],
+    ['fieldnotes', '导出 Markdown 笔记', 52],
+    ['harbor', '检查断线重试逻辑', 85],
+    ['playground', '更新 Node.js 版本', 175],
+    ['fieldnotes', '让搜索支持快捷键', 270],
+    ['atlas-api', '分页接口的错误处理', 1600],
+  ]
+  for (const [n, [name, prompt, minutes]] of records.entries()) {
+    const root = path.join(home, name)
+    fs.mkdirSync(root, { recursive: true })
+    const folder = path.join(dir, '--' + root.replace(/^[\/]/, '').replace(/[\/:]/g, '-') + '--')
+    fs.mkdirSync(folder, { recursive: true })
+    const id = crypto.randomUUID(),
+      date = new Date(Date.now() - minutes * 60000),
+      timestamp = date.toISOString()
+    const file = path.join(folder, id + '.jsonl')
+    const rows = [{ type: 'session', version: 3, id, cwd: root, timestamp }]
+    const add = (role, content, extra = {}) =>
+      rows.push({
+        type: 'message',
+        timestamp,
+        id: rows.length.toString(16).padStart(8, '0'),
+        parentId: rows.length === 1 ? null : rows.at(-1).id,
+        message: {
+          role,
+          content: [{ type: 'text', text: content }],
+          timestamp: date.valueOf(),
+          ...extra,
+        },
+      })
+    add('user', prompt)
+    if (!n) {
+      add('assistant', '先检查本地写入和重试逻辑。')
+      for (const toolName of ['read', 'edit', 'bash'])
+        add('toolResult', 'private tool result', { toolName, isError: false })
+      add(
+        'assistant',
+        '离线编辑现在会在重新连接后自动同步。\n\n- **先写入本地**。每次编辑都先保存到本地队列。\n- **按顺序重试**。遇到失败时暂停，保留其余改动。\n- **避免重复提交**。服务端按请求 ID 去重。\n\n| 验证项目 | 结果 |\n| --- | --- |\n| 单元测试 | 14 项通过 |\n| 类型检查 | 通过 |\n| 生产构建 | 通过 |\n\n断网后刷新页面，再恢复网络，未发送的改动仍能同步。',
+      )
+    }
+    fs.writeFileSync(file, rows.map((r) => JSON.stringify(r)).join('\n') + '\n')
+    fs.utimesSync(file, date, date)
+  }
+}
 const server = require('node:http').createServer((req, res) => {
   let raw = ''
   req.on('data', (data) => (raw += data))
@@ -27,8 +75,9 @@ const server = require('node:http').createServer((req, res) => {
     }
     send({ role: 'assistant' })
     send({
-      content:
-        '缓存现在支持 **TTL**。\n\n- 默认有效期为 5 分钟\n- 过期的条目在读取时清除\n\n可通过参数 \u0060ttl\u0060 调整有效期。',
+      content: raw.includes('有效期可以单独调整吗')
+        ? '可以。写入时传入 `ttl` 即可覆盖默认值，其他条目的有效期不受影响。'
+        : '缓存现在支持 **TTL**。\n\n- 默认有效期为 5 分钟\n- 过期的条目在读取时清除\n\n可通过参数 \u0060ttl\u0060 调整有效期。',
     })
     send({}, 'stop')
     res.end('data: [DONE]\n\n')
@@ -81,23 +130,30 @@ const server = require('node:http').createServer((req, res) => {
       XDG_CONFIG_HOME: home,
       XDG_CACHE_HOME: home,
     }
-    app = await _electron.launch({
-      executablePath: exe,
-      args,
-      env,
-      timeout: 12000,
-    })
-    win = await app.firstWindow({ timeout: 12000 })
-    win.on('pageerror', (e) => console.log('pageerror', e.message))
-    win.on('console', (msg) => {
-      if (msg.type() === 'error') console.log('renderer', msg.text().slice(0, 450))
-    })
-    win.setDefaultTimeout(20000)
-    await win.setViewportSize({ width: 1280, height: 820 })
-    await app.evaluate(({ dialog }, cwd) => {
-      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [cwd] })
-      dialog.showMessageBox = async () => ({ response: 1 })
-    }, cwd)
+    const launch = async () => {
+      app = await _electron.launch({
+        executablePath: exe,
+        args,
+        env,
+        timeout: 12000,
+      })
+      win = await app.firstWindow({ timeout: 12000 })
+      win.on('pageerror', (e) => console.log('pageerror', e.message))
+      win.on('console', (msg) => {
+        if (msg.type() === 'error') console.log('renderer', msg.text().slice(0, 450))
+      })
+      win.setDefaultTimeout(20000)
+      await win.setViewportSize({ width: 1280, height: 820 })
+      await app.evaluate(({ dialog }, cwd) => {
+        dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [cwd] })
+        globalThis.prompts = []
+        dialog.showMessageBox = async (_parent, opts) => {
+          globalThis.prompts.push(opts.title)
+          return { response: 1 }
+        }
+      }, cwd)
+    }
+    await launch()
     await win.locator('button[title="新建会话"]').click()
     await win.locator('button[title="发送"]').waitFor()
     const workers = () =>
@@ -118,6 +174,64 @@ const server = require('node:http').createServer((req, res) => {
     await win.reload()
     await win.locator('.assistant').waitFor()
     console.log('RELOAD')
+    const shot = async (page, name) => {
+      if (process.env.MULEHANG_TEST_IMAGES)
+        await page.screenshot({ path: path.join(process.env.MULEHANG_TEST_IMAGES, name + '.png') })
+    }
+    const card = win.locator('.row[aria-current=true]')
+    await card.click()
+    await win.locator('.row[aria-current=true] + .rowtools').waitFor()
+    await win.mouse.move(600, 220)
+    await win.locator('.row[aria-current=true] + .rowtools').waitFor({ state: 'hidden' })
+    assert.equal(await win.locator('aside .search button').count(), 0)
+    await card.click({ button: 'right' })
+    await win.getByRole('menu').waitFor()
+    await shot(win, 'menu')
+    await win.getByRole('menuitem', { name: '置顶', exact: true }).click()
+    await card.focus()
+    await win.keyboard.press('Shift+F10')
+    await win.getByRole('menuitem', { name: '取消置顶' }).click()
+    await win.getByText('撤销整理').waitFor()
+    const popup = app.waitForEvent('window', { timeout: 9000 })
+    await win.locator('[title="设置"]').click()
+    const prefs = await popup
+    prefs.setDefaultTimeout(9000)
+    await prefs.getByText('按项目排列').waitFor()
+    assert.equal(await prefs.evaluate(() => typeof window.mulehang), 'undefined')
+    await prefs.getByText('按项目排列').click()
+    await win.locator('nav h3').waitFor()
+    await shot(prefs, 'settings')
+    await prefs.getByRole('switch').click()
+    await win.locator('.work.compact').waitFor()
+    await prefs.getByRole('switch').click()
+    await win.locator('.work:not(.compact)').waitFor()
+    await prefs.getByText('浅色', { exact: true }).click()
+    await win.locator('.work.light').waitFor()
+    await shot(win, 'day')
+    await prefs.getByText('深色', { exact: true }).click()
+    await win.locator('.work:not(.light)').waitFor()
+    await prefs.getByText('最近使用').click()
+    await win.locator('nav h3').waitFor({ state: 'hidden' })
+    const closed = prefs.waitForEvent('close')
+    // The native child may disappear before Chromium acknowledges keydown.
+    await prefs.keyboard.press('Escape').catch((error) => {
+      if (!prefs.isClosed()) throw error
+    })
+    await closed
+    console.log('MENU, SETTINGS')
+    await card.click({ button: 'right' })
+    await win.getByRole('menuitem', { name: '释放会话' }).click()
+    await win.waitForFunction(
+      async () => Object.keys((await window.mulehang.restore()).live).length === 0,
+    )
+    await win.locator('.default-model').waitFor()
+    assert.equal(await win.getByText('连接 Pi').count(), 0)
+    await win.locator('.composer textarea').fill('有效期可以单独调整吗？')
+    await win.locator('.composer textarea').press('Enter')
+    await win.locator('.assistant').nth(1).waitFor()
+    assert.deepEqual(await app.evaluate(() => globalThis.prompts), [])
+    assert.equal((await workers()).length, 1)
+    console.log('PASS automatic resume')
     await win.locator('.composer textarea').fill('draft A')
     await win.locator('button[title="新建会话"]').click()
     await win.waitForFunction(() => document.querySelectorAll('.row').length === 2)
@@ -125,7 +239,17 @@ const server = require('node:http').createServer((req, res) => {
     await win.locator('.row').filter({ hasText: '给缓存' }).first().click()
     await win.waitForFunction(() => document.querySelector('.composer textarea')?.value === 'draft A')
     await win.locator('.row[aria-current=true]').hover()
+    await win.locator('.row[aria-current=true] + .rowtools').waitFor()
+    await shot(win, 'hover')
     await win.locator('.row[aria-current=true] + .rowtools [title="Settle"]').click()
+    await win.locator('button.shelf').click()
+    await win.locator('.settled .row').click({ button: 'right' })
+    const bounds = await win.locator('dialog.context').boundingBox()
+    assert.ok(bounds && bounds.y >= 0 && bounds.y + bounds.height <= win.viewportSize().height)
+    await win.keyboard.press('End')
+    assert.equal(await win.locator('dialog button:focus').textContent(), '释放会话')
+    await win.keyboard.press('Escape')
+    await win.locator('dialog.context').waitFor({ state: 'hidden' })
     await win.getByText('撤销整理').click()
     await win.locator('select[aria-label="权限模式"]').selectOption('readonly')
     await win.waitForFunction(
@@ -272,13 +396,67 @@ const server = require('node:http').createServer((req, res) => {
     assert.ok(reply?.success)
     assert.deepEqual(
       reply.data.messages.map((m) => m.role),
-      ['system', 'user', 'assistant'],
+      ['system', 'user', 'assistant', 'user', 'assistant'],
     )
-    assert.ok(JSON.stringify(reply.data.messages[1].content).includes('给缓存加上 TTL 支持，默认五分钟。'))
+    assert.ok(
+      JSON.stringify(reply.data.messages[1].content).includes('给缓存加上 TTL 支持，默认五分钟。'),
+    )
     assert.ok(JSON.stringify(reply.data.messages[2].content).includes('缓存现在支持'))
     console.log('PASS CLI readback after desktop exit')
+    // Exercise a genuinely cold start, with only Pi's trust decision and JSONL on disk.
+    fs.writeFileSync(path.join(home, 'trust.json'), JSON.stringify({ [fs.realpathSync(cwd)]: true }))
+    seedHistory(dir)
+    await launch()
+    await win.locator('.row').filter({ hasText: '给缓存' }).first().click()
+    await win.locator('.assistant').nth(1).waitFor()
+    assert.equal((await workers()).length, 0)
+    await win.locator('.composer textarea').fill('重启后继续')
+    await win.locator('.composer textarea').press('Enter')
+    await win.locator('.assistant').nth(2).waitFor()
+    assert.equal((await workers()).length, 1)
+    assert.deepEqual(await app.evaluate(() => globalThis.prompts), [])
+    console.log('PASS cold restart with Pi CLI trust')
+    await win.locator('.row[aria-current=true]').click({ button: 'right' })
+    await win.getByRole('menuitem', { name: '重命名' }).click()
+    await win.getByLabel('会话名称').fill('调整缓存过期策略')
+    await win.getByLabel('会话名称').press('Enter')
+    await win.locator('.row b').filter({ hasText: '调整缓存过期策略' }).waitFor()
+    await win.locator('.row[aria-current=true]:enabled').waitFor()
+    console.log('PASS rename from context menu')
+    await win.locator('.row').filter({ hasText: '离线编辑' }).click()
+    await win.locator('.activity button').first().waitFor()
+    await win.mouse.move(900, 90)
+    await shot(win, 'workspace')
+    await win.locator('.activity button').first().click()
+    assert.equal(await win.locator('.tooltitle').count(), 3)
+    assert.ok(!(await win.locator('body').innerText()).includes('private tool result'))
+    await shot(win, 'activity')
+    await win.getByTitle('筛选会话').click()
+    await win.locator('.filters').getByText('已置顶').click()
+    assert.equal(await win.locator('.row').count(), 0)
+    await win.getByTitle('筛选会话').click()
+    await win.locator('.filters').getByText('全部').click()
+    await win.getByTitle('收起侧栏').click()
+    await win.getByTitle('展开侧栏').click()
+    await win.getByTitle('切换侧面板').click()
+    await win.locator('.surfaces').waitFor()
+    await shot(win, 'surfaces')
+    await win.keyboard.press('Escape')
+    await win.setViewportSize({ width: 800, height: 600 })
+    await win.locator('.inspector').waitFor({ state: 'hidden' })
+    await win.locator('button[title="项目操作"]').click()
+    await win.locator('.inspector.floating').waitFor()
+    await win.keyboard.press('Escape')
+    await win.locator('.inspector').waitFor({ state: 'hidden' })
+    assert.equal(await win.evaluate(() => document.documentElement.scrollWidth), 800)
+    const resources = app.waitForEvent('window', { timeout: 9000 })
+    await win.getByTitle('模型与资源').click()
+    const popupResources = await resources
+    await popupResources.locator('section h2').filter({ hasText: '模型与资源' }).waitFor()
+    await popupResources.close()
+    console.log('PASS project filters, activity, panel switcher, narrow layout and resources')
   } catch (e) {
-    console.error(e.message?.slice(0, 1600))
+    console.error(e.stack?.slice(0, 1600))
     if (win)
       console.log(
         (
